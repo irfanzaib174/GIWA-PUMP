@@ -125,7 +125,7 @@ export default function App() {
   const [configResult, setConfigResult] = useState<any>(null);
   const [tokenName, setTokenName] = useState('GIWA PUMP');
   const [tokenSymbol, setTokenSymbol] = useState('GIPUMP');
-  const [tokenImagePreview, setTokenImagePreview] = useState('/GIWA-PUMP/giwa-pump-logo.svg');
+  const [tokenImagePreview, setTokenImagePreview] = useState('https://irfanzaib174.github.io/GIWA-PUMP/giwa-pump-logo.svg');
   const [tokenImageName, setTokenImageName] = useState('GIWA PUMP Regal Lion Logo');
   const [tokenDescription, setTokenDescription] = useState('A community token launched on GIWA Sepolia with GIWA PUMP.');
   const [tokenDecimals, setTokenDecimals] = useState('9');
@@ -402,7 +402,7 @@ export default function App() {
       const simulation = await publicClient.call({ account, to: launchContracts.factory, data: tx.data, value: tx.value ?? 0n, blockNumber: block.number });
       const gas = await publicClient.estimateGas({ account, to: launchContracts.factory, data: tx.data, value: tx.value ?? 0n });
       const nativeFee = tx.value ?? 0n;
-      setLaunchPlan({ request, blockNumber: block.number, configHash: entry.configHash, configId, tokenName: tokenName.trim(), tokenSymbol: tokenSymbol.trim().toUpperCase(), decimals, nativeFee, gas, simulation: simulation.data ?? 'Simulation succeeded' });
+      setLaunchPlan({ request, blockNumber: block.number, configHash: entry.configHash, configId, tokenName: tokenName.trim(), tokenSymbol: tokenSymbol.trim().toUpperCase(), tokenDescription: tokenDescription.trim(), tokenImage: tokenImagePreview, decimals, nativeFee, gas, simulation: simulation.data ?? 'Simulation succeeded' });
       setNotice('Launch transaction simulated. Review the plan, then confirm to open your wallet.');
     } catch (e) { setNotice(showError(e)); }
     finally { setBusy(false); }
@@ -547,7 +547,21 @@ export default function App() {
         </div>
       </section>}
       {tab === 'Launch token' && <section className="section narrow"><label>01 / TOKEN CREATOR STUDIO</label><h2>Create a token launch</h2><p>Choose an enabled immutable Config. Its registered economics, quote asset, fee recipients and graduation rules remain attached to the launch.</p>
-        <div className="launch-top-action"><button type="button" className="primary launch-submit" disabled={busy} onClick={() => { if (!account) { setNotice('Connect your wallet first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); } else if (wrongNetwork) { setNotice('Switch to GIWA Sepolia first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); } else if (!configEntry) { setNotice('First create/register a Config, then Load & verify it below to enable token launch.'); document.getElementById('config-setup')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { previewLaunch(); } }}>{busy ? 'Preparing…' : 'Launch Token ↗'}</button><span>{configEntry ? 'Config verified · Ready to preview' : 'Visible launch button · Config verification required before transaction preview'}</span></div>
+        <div className="launch-top-action"><button type="button" className="primary launch-submit" disabled={busy} onClick={() => { if (!account) { setNotice('Connect your wallet first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); } else if (wrongNetwork) { setNotice('Switch to GIWA Sepolia first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); } else if (!configEntry) { setNotice('First create/register a Config, then Load & verify it below to enable token launch.'); const setup = document.getElementById('config-setup') as HTMLDetailsElement | null; if (setup) setup.open = true; setup?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { previewLaunch(); } }}>{busy ? 'Preparing…' : 'Launch Token ↗'}</button><span>{configEntry ? 'Config verified · Ready to preview' : 'Visible launch button · Config verification required before transaction preview'}</span></div>
+        <div className="token-form">
+          <div className="token-image-field">
+            <label htmlFor="token-logo">Token image</label>
+            <div className="token-image-row">
+              <div className="token-image-preview"><img src={tokenImagePreview} alt="Token logo preview"/></div>
+              <div className="token-image-pick"><input id="token-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={e => handleTokenImage(e.target.files?.[0])}/><small>PNG, JPG, WEBP or SVG · max 100 KB</small><span>{tokenImageName}</span></div>
+            </div>
+          </div>
+          <div className="form-grid">
+            <label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label>
+            <label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label>
+          </div>
+          <label className="description-field">Description<textarea value={tokenDescription} onChange={e => setTokenDescription(e.target.value)} placeholder="What is your token about?" maxLength={500}/></label>
+        </div>
         <details className="config-advanced" id="config-setup">
           <summary>One-time setup · Launch Config (required by GIWA)</summary>
           <div className="preview config-builder">
@@ -568,26 +582,12 @@ export default function App() {
           <div className="form-grid"><label>Registered Config ID<input value={configId} onChange={e => { setConfigId(e.target.value); setConfigEntry(null); setLaunchPlan(null); }} placeholder="e.g. 1"/></label><button className="secondary align-end" disabled={busy} onClick={() => { setBusy(true); loadConfig().catch(e => setNotice(showError(e))).finally(() => setBusy(false)); }}>{busy ? "Verifying…" : "Load & verify Config"}</button></div>
           {configEntry && <div className="preview"><div className="preview-head"><b>Config #{configId} verified</b><span className="good">ENABLED</span></div><p>Snapshot block: {String(configEntry.snapshotBlock)} · Config hash: {short(configEntry.configHash)}</p><p>Token decimals: {configEntry.config.tokenDecimals} · Pool creation fee: {String(configEntry.config.poolCreationFee)} wei</p><button className="text-button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} Config data</button>{expanded && <pre>{stringify(configEntry.config)}</pre>}</div>}
         </details>
-        <div className="token-form">
-          <div className="token-image-field">
-            <label htmlFor="token-logo">Token image</label>
-            <div className="token-image-row">
-              <div className="token-image-preview"><img src={tokenImagePreview} alt="Token logo preview"/></div>
-              <div className="token-image-pick"><input id="token-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={e => handleTokenImage(e.target.files?.[0])}/><small>PNG, JPG, WEBP or SVG · max 100 KB</small><span>{tokenImageName}</span></div>
-            </div>
-          </div>
-          <div className="form-grid">
-            <label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label>
-            <label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label>
-          </div>
-          <label className="description-field">Description<textarea value={tokenDescription} onChange={e => setTokenDescription(e.target.value)} placeholder="What is your token about?" maxLength={500}/></label>
-        </div>
         <div className="launch-action">
           <button type="button" className="primary launch-submit" disabled={busy || !configEntry || !account || wrongNetwork} onClick={previewLaunch}>{busy ? 'Preparing launch…' : 'Launch Token ↗'}</button>
           <p>{!account ? 'Connect your wallet first.' : wrongNetwork ? 'Switch to GIWA Sepolia to continue.' : !configEntry ? 'Load & verify your Registered Config ID above to enable launch.' : 'Ready to simulate. Your wallet will only open after you review and confirm the transaction.'}</p>
         </div>
         <div className="notice">Fee preference: <b>{PREFERRED_OWNER_FEE_PERCENT}% owner fee</b>. The actual fee split is read from the selected immutable Config. If that Config does not support the preference, this app will not silently rewrite it; select a verified supported Config/preset or ask the operator to choose another.</div>
-        {launchPlan && <div className="preview"><div className="preview-head"><b>Transaction review</b><span className="good">SIMULATION PASSED</span></div><p><b>{launchPlan.tokenName} (${launchPlan.tokenSymbol})</b> · Config #{launchPlan.configId} · {launchPlan.decimals} decimals</p><p>Factory: {launchContracts.factory}</p><p>Creation fee: {String(launchPlan.nativeFee)} wei · Estimated gas: {String(launchPlan.gas)}</p><p>Snapshot block: {String(launchPlan.blockNumber)}</p><pre>{stringify({to: launchPlan.request.to, value: launchPlan.request.value, data: launchPlan.request.data})}</pre><button className="primary" disabled={busy} onClick={confirmLaunch}>Confirm & open wallet</button><button className="secondary" onClick={() => setLaunchPlan(null)}>Cancel preview</button></div>}
+        {launchPlan && <div className="preview"><div className="preview-head"><b>Transaction review</b><span className="good">SIMULATION PASSED</span></div><p><b>{launchPlan.tokenName} (${launchPlan.tokenSymbol})</b> · Config #{launchPlan.configId}</p><p>{launchPlan.tokenDescription}</p><div className="review-token-image"><img src={launchPlan.tokenImage} alt="Token image"/></div><p>Factory: {launchContracts.factory}</p><p>Creation fee: {String(launchPlan.nativeFee)} wei · Estimated gas: {String(launchPlan.gas)}</p><p>Snapshot block: {String(launchPlan.blockNumber)}</p><pre>{stringify({to: launchPlan.request.to, value: launchPlan.request.value, data: launchPlan.request.data})}</pre><button className="primary" disabled={busy} onClick={confirmLaunch}>Confirm & open wallet</button><button className="secondary" onClick={() => setLaunchPlan(null)}>Cancel preview</button></div>}
         {launchResult && <div className="preview success"><b>Launch confirmed</b><p>Token: {launchResult.token}</p><p>Bonding curve: {launchResult.curve}</p><p>Transaction: {launchResult.hash}</p><button className="secondary" onClick={() => { setCurve(launchResult.curve); setTab('Trade'); }}>Open trade screen</button></div>}
       </section>}
       {tab === 'Trade' && <section className="section narrow"><label>02 / BONDING CURVE TERMINAL</label><h2>Buy & sell</h2><p>Quotes are bound to a chain snapshot. Terminal-dust and unsafe partial fills are blocked before any approval.</p><label>Bonding curve address<input value={curve} onChange={e => { setCurve(e.target.value); setPrepared(null); }} placeholder="0x…"/></label><div className="toggle-row"><button className={direction === 'buy' ? 'active' : ''} onClick={() => { setDirection('buy'); setPrepared(null); }}>Buy token</button><button className={direction === 'sell' ? 'active' : ''} onClick={() => { setDirection('sell'); setPrepared(null); }}>Sell token</button></div><div className="form-grid"><label>Amount in<input value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.0"/></label><label>Slippage (bps)<input value={slippage} onChange={e => setSlippage(e.target.value)} placeholder="50"/></label></div><button className="primary" disabled={busy || !account || wrongNetwork} onClick={previewTrade}>{busy ? 'Quoting…' : 'Get quote & prepare trade'}</button>
