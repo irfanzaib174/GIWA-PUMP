@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AmmoraDataApiClient,
+  AmmoraTokenMarketClient,
   AmmoraV4LaunchCurveClient,
   PreparedExactInputSwap,
   AMMORA_FEE_POLICY_VERSION,
@@ -42,6 +43,8 @@ const core = {
   feePolicy: launchContracts.feePolicy,
 };
 const short = (s?: string) => s ? `${s.slice(0, 6)}…${s.slice(-4)}` : '—';
+const firstValue = (o: any, keys: string[]) => { for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null && o?.[k] !== '') return o[k]; return null; };
+const displayVolume = (v: any) => v === null ? '—' : typeof v === 'number' ? `${v.toLocaleString(undefined, { maximumFractionDigits: 4 })} WETH` : String(v);
 const showError = (e: unknown) => e instanceof Error ? e.message : String(e);
 const stringify = (v: unknown) => JSON.stringify(v, (_k, x) => typeof x === 'bigint' ? x.toString() : x, 2);
 
@@ -101,6 +104,8 @@ export default function App() {
   const [chainId, setChainId] = useState<number | null>(null);
   const [tab, setTab] = useState('Explore');
   const [launches, setLaunches] = useState<any[]>([]);
+  const [launchpads, setLaunchpads] = useState<any[]>([]);
+  const [launchpadsLoading, setLaunchpadsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState('Connect Rabby or MetaMask to start.');
@@ -233,6 +238,21 @@ export default function App() {
         if (!cancelled) setLaunches(rows);
       } catch (e) { if (!cancelled) setNotice(`Launch index unavailable: ${showError(e)}`); }
       finally { if (!cancelled) setLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const market = new AmmoraTokenMarketClient(DATA_API);
+        const result: any = await market.getMarketLaunchpads({ chainId: 91_342n });
+        const rows = Array.isArray(result) ? result : result?.launchpads ?? result?.items ?? result?.data ?? [];
+        if (!cancelled) setLaunchpads(rows);
+      } catch (e) {
+        if (!cancelled) setLaunchpads([]);
+        console.warn('Launchpad leaderboard unavailable:', showError(e));
+      } finally { if (!cancelled) setLaunchpadsLoading(false); }
     })();
     return () => { cancelled = true; };
   }, []);
@@ -399,15 +419,25 @@ export default function App() {
   return <div className="shell">
     <header>
       <a className="brand"><b>G</b><span>GIWA<span>PUMP</span><small>POWERED BY AMMORA · SDK 0.4.4</small></span></a>
-      <nav>{['Explore', 'Launch token', 'Trade', 'Graduate', 'How it works'].map(t => <button key={t} className={tab === t ? 'selected' : ''} onClick={() => setTab(t)}>{t}</button>)}</nav>
+      <nav aria-label="Main navigation">{['Explore', 'Launch token', 'Trade', 'Graduate', 'How it works'].map(t => <button type="button" key={t} aria-current={tab === t ? 'page' : undefined} className={tab === t ? 'selected' : ''} onClick={() => { setTab(t); window.requestAnimationFrame(() => document.getElementById('tab-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>{t}</button>)}</nav>
       <div className="wallets">{wrongNetwork && <button className="switch" onClick={switchNetwork}>Switch network</button>}{account ? <button className="wallet" onClick={disconnect}>● {short(account)} · Disconnect</button> : <button className="wallet" onClick={openWalletPicker}>Connect wallet ↗</button>}</div>
     </header>
     {showWalletPicker && <div className="wallet-modal-backdrop" onClick={() => setShowWalletPicker(false)}><div className="wallet-modal" onClick={e => e.stopPropagation()}><button className="wallet-modal-close" onClick={() => setShowWalletPicker(false)}>×</button><label>CONNECT TO GIWA PUMP</label><h2>Choose a wallet</h2><p>Select the wallet you want to connect to GIWA Sepolia.</p>{walletChoices.length ? walletChoices.map((choice, i) => <button className="wallet-option" key={`${choice.name}-${i}`} onClick={() => connect(choice.provider)}>{choice.icon ? <img src={choice.icon} alt=""/> : <span className="wallet-option-mark">{choice.name === 'Rabby' ? 'R' : choice.name === 'MetaMask' ? 'M' : 'W'}</span>}<span>{choice.name}<small>Connect wallet</small></span><b>↗</b></button>) : <div className="wallet-empty">No browser wallet detected. Install MetaMask or Rabby, then refresh this page.</div>}<button className="wallet-modal-cancel" onClick={() => setShowWalletPicker(false)}>Cancel</button></div></div>}
-    <main>
+    <main id="tab-content">
       <section className="hero"><div><label>● GIWA SEPOLIA · TESTNET</label><h1>Ideas become<br/><em>on-chain markets.</em></h1><p>Create community tokens, trade their bonding curves and graduate successful launches into liquidity pools. Every transaction is simulated and shown before your wallet is asked to sign.</p><button className="primary" onClick={() => setTab('Launch token')}>Start a launch ↗</button><button className="secondary" onClick={() => setTab('Explore')}>Explore markets</button><small className="chain">CHAIN ID <b>91342</b> · SDK <b>0.4.4</b> · OWNER FEE PREFERENCE <b>1.5%</b></small></div><div className="art"><div className="coin">G<small>GIWA</small></div><aside>NETWORK<br/><b>GIWA TESTNET</b></aside><aside>MARKET ENGINE<br/><b>AMMORA V4</b></aside></div></section>
       <div className="stats"><div>NETWORK<b>GIWA Sepolia</b></div><div>CHAIN ID<b>91,342</b></div><div>SDK VERSION<b>0.4.4 pinned</b></div><div>INDEXED LAUNCHES<b>{loading ? '…' : launches.length}</b></div></div>
 
-      {tab === 'Explore' && <section className="section"><div className="heading"><div><label>LIVE FROM AMMORA DATA API</label><h2>Explore launches</h2><p>Token launches indexed on GIWA Sepolia.</p></div><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search token or symbol…"/></div>{loading ? <div className="empty">Loading indexed launches…</div> : filtered.length ? <div className="grid">{filtered.map((x, i) => <article key={String(x.token ?? x.address ?? i)}><div className="tokenicon">{String(x.symbol ?? 'G').slice(0, 1)}</div><small className="status">{String(x.status ?? 'INDEXED')}</small><h3>{String(x.name ?? 'Unnamed token')}</h3><label>{String(x.symbol ?? '—')}</label><p>{String(x.token ?? x.address ?? 'Token address unavailable')}</p><footer>GIWA Sepolia <button onClick={() => { setCurve(String(x.curve ?? x.curveAddress ?? '')); setTab('Trade'); }}>Trade ↗</button></footer></article>)}</div> : <div className="empty">No indexed launches found yet.</div>}</section>}
+      {tab === 'Explore' && <section className="section">
+        <div className="heading"><div><label>LIVE FROM AMMORA DATA API</label><h2>Explore launches</h2><p>Token launches indexed on GIWA Sepolia.</p></div><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search token or symbol…"/></div>
+        {loading ? <div className="empty">Loading indexed launches…</div> : filtered.length ? <div className="grid">{filtered.map((x, i) => <article key={String(x.token ?? x.address ?? i)}><div className="tokenicon">{String(x.symbol ?? 'G').slice(0, 1)}</div><small className="status">{String(x.status ?? 'INDEXED')}</small><h3>{String(x.name ?? 'Unnamed token')}</h3><label>{String(x.symbol ?? '—')}</label><p>{String(x.token ?? x.address ?? 'Token address unavailable')}</p><footer>GIWA Sepolia <button onClick={() => { setCurve(String(x.curve ?? x.curveAddress ?? '')); setTab('Trade'); }}>Trade ↗</button></footer></article>)}</div> : <div className="empty">No indexed launches found yet.</div>}
+        <div className="leaderboard-wrap">
+          <div className="heading"><div><label>GIWA SEPOLIA · LIVE INDEXER</label><h2>Launchpad leaderboard</h2><p>Ranked launchpads and their indexed market activity. Values are shown only when the Data API returns them.</p></div><span className="live-pill">● LIVE DATA</span></div>
+          {launchpadsLoading ? <div className="empty">Loading launchpad rankings…</div> : launchpads.length ? <>
+            <div className="leader-top">{launchpads.slice(0,3).map((x:any,i:number) => <article key={String(firstValue(x,['id','slug','name','launchpad']) ?? i)}><small>RANK #{i+1}</small><h3>{String(firstValue(x,['name','launchpadName','launchpad','operator','platformName']) ?? 'Launchpad')}</h3><p>{String(firstValue(x,['operator','operatorName','owner']) ?? 'Operator not indexed')}</p><b>{displayVolume(firstValue(x,['totalVolumeWeth','total_volume_weth','totalVolume','volumeWeth','volume']))}</b><span>Total volume</span></article>)}</div>
+            <div className="leader-table-scroll"><table className="leader-table"><thead><tr><th>Rank</th><th>Launchpad</th><th>Operator</th><th>Curve volume</th><th>Pool volume</th><th>Total volume</th></tr></thead><tbody>{launchpads.map((x:any,i:number)=><tr key={String(firstValue(x,['id','slug','name','launchpad']) ?? i)}><td>#{Number(firstValue(x,['rank','position']) ?? i+1)}</td><td><b>{String(firstValue(x,['name','launchpadName','launchpad','platformName']) ?? 'Launchpad')}</b></td><td>{String(firstValue(x,['operator','operatorName','owner']) ?? '—')}</td><td>{displayVolume(firstValue(x,['curveVolumeWeth','curve_volume_weth','curveVolume','curve_volume']))}</td><td>{displayVolume(firstValue(x,['poolVolumeWeth','pool_volume_weth','poolVolume','pool_volume']))}</td><td><b>{displayVolume(firstValue(x,['totalVolumeWeth','total_volume_weth','totalVolume','volumeWeth','volume']))}</b></td></tr>)}</tbody></table></div>
+          </> : <div className="empty">The live launchpad leaderboard endpoint did not return rankings. We are not showing sample numbers as real volume.</div>}
+        </div>
+      </section>}
       {tab === 'Launch token' && <section className="section narrow"><label>01 / TOKEN CREATOR STUDIO</label><h2>Create a token launch</h2><p>Choose an enabled immutable Config. Its registered economics, quote asset, fee recipients and graduation rules remain attached to the launch.</p>
         <div className="form-grid"><label>Registered Config ID<input value={configId} onChange={e => { setConfigId(e.target.value); setConfigEntry(null); setLaunchPlan(null); }} placeholder="e.g. 1"/></label><button className="secondary align-end" disabled={busy || !account || wrongNetwork} onClick={() => loadConfig().catch(e => setNotice(showError(e)))}>Load & verify Config</button></div>
         {configEntry && <div className="preview"><div className="preview-head"><b>Config #{configId} verified</b><span className="good">ENABLED</span></div><p>Snapshot block: {String(configEntry.snapshotBlock)} · Config hash: {short(configEntry.configHash)}</p><p>Token decimals: {configEntry.config.tokenDecimals} · Pool creation fee: {String(configEntry.config.poolCreationFee)} wei</p><button className="text-button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} Config data</button>{expanded && <pre>{stringify(configEntry.config)}</pre>}</div>}
