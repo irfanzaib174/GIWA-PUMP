@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">GIWA PUMP — Regal Lion Emblem</title>
+<desc id="desc">A crowned royal lion inside a glowing purple and gold medallion, branded GIWA PUMP.</desc>
+<defs>
+ <radialGradient id="bg" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#39215f"/><stop offset=".58" stop-color="#151126"/><stop offset="1" stop-color="#070811"/></radialGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0ae"/><stop offset=".28" stop-color="#d69a35"/><stop offset=".58" stop-color="#fff0b0"/><stop offset="1" stop-color="#8a4e14"/></linearGradient>
+ <linearGradient id="mane" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f6c35c"/><stop offset=".48" stop-color="#a75a27"/><stop offset="1" stop-color="#542044"/></linearGradient>
+ <linearGradient id="face" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#ffe4a1"/><stop offset=".5" stop-color="#c88a45"/><stop offset="1" stop-color="#6f392c"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<circle cx="256" cy="256" r="246" fill="#080812" stroke="url(#gold)" stroke-width="10"/>
+<circle cx="256" cy="240" r="218" fill="url(#bg)" stroke="#8e5dd3" stroke-width="3"/>
+<circle cx="256" cy="240" r="198" fill="none" stroke="#d8a447" stroke-opacity=".65" stroke-width="2"/>
+<g fill="none" stroke="#9b6cf1" stroke-width="4" opacity=".72" filter="url(#glow)"><path d="M72 240a184 184 0 0 1 368 0"/><path d="M91 280a165 165 0 0 0 330 0"/></g>
+<g transform="translate(0 2)">
+ <path d="M145 157 113 111l58 13 27-55 58 43 58-43 27 55 58-13-32 46-24 22H169z" fill="url(#gold)" stroke="#ffe7a1" stroke-width="5" stroke-linejoin="round"/>
+ <path d="m185 127 14-28 31 25m97-25 14 28-45-7-40 9-40-9z" fill="#7c3caa" stroke="#f5d47c" stroke-width="3"/>
+ <circle cx="256" cy="105" r="12" fill="#b9a0ff" stroke="#fff1b8" stroke-width="4"/>
+ <path d="M112 208 82 178l-8 69 32 50-9 49 51-4 19 43 42-24 47 37 47-37 42 24 19-43 51 4-9-49 32-50-8-69-30 30-22-48-42 20-32-40-46 28-46-28-32 40-42-20z" fill="url(#mane)" stroke="url(#gold)" stroke-width="7" stroke-linejoin="round"/>
+ <path d="M172 183 143 222l30-5-17 51 35-21 10-49zm168 0 29 39-30-5 17 51-35-21-10-49z" fill="#f2bf5b" opacity=".75"/>
+ <path d="M184 207q72-57 144 0l-10 90q-6 63-62 92-56-29-62-92z" fill="url(#face)" stroke="#ffe3a0" stroke-width="4"/>
+ <path d="M187 249q28-30 59-6l-8 20q-27-17-48 3zm138 0q-28-30-59-6l8 20q27-17 48 3z" fill="#2b1730"/>
+ <path d="M202 253q20-10 38 2m32 0q18-12 38-2" fill="none" stroke="#ffe5a3" stroke-width="7" stroke-linecap="round"/>
+ <path d="M207 278q22-15 44 0m10 0q22-15 44 0" fill="none" stroke="#23142a" stroke-width="8" stroke-linecap="round"/>
+ <path d="M235 309q21-20 42 0l-21 17z" fill="#39202a" stroke="#f5c878" stroke-width="3"/>
+ <path d="M256 326q-6 24-28 25m28-25q6 24 28 25" fill="none" stroke="#4a1d2c" stroke-width="6" stroke-linecap="round"/>
+ <path d="M192 338q-31 4-47-13m175 13q31 4 47-13" fill="none" stroke="#ffe2a0" stroke-width="4" stroke-linecap="round"/>
+ <path d="M215 375q41 30 82 0l-8 31h-66z" fill="#3a1a4f" stroke="url(#gold)" stroke-width="4"/>
+ <circle cx="256" cy="391" r="18" fill="url(#gold)" stroke="#fff0b0" stroke-width="3"/><text x="256" y="398" font-family="Georgia,serif" font-size="22" font-weight="bold" text-anchor="middle" fill="#351849">G</text>
+</g>
+<path d="M91 428h330" stroke="url(#gold)" stroke-width="3"/>
+<text x="256" y="464" text-anchor="middle" font-family="Georgia,serif" font-size="37" font-weight="bold" letter-spacing="5" fill="url(#gold)">GIWA</text>
+<text x="256" y="494" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" font-weight="bold" letter-spacing="7" fill="#eee7ff">PUMP</text>
+</svg>
