@@ -131,7 +131,9 @@ export default function App() {
   useEffect(() => {
     const found: WalletChoice[] = [];
     const add = (choice: WalletChoice) => {
-      if (!choice.provider || found.some(x => x.provider === choice.provider)) return;
+      if (!choice.provider) return;
+      const identity = (choice.rdns || choice.name).trim().toLowerCase();
+      if (found.some(x => (x.rdns || x.name).trim().toLowerCase() === identity)) return;
       found.push(choice);
       setWalletChoices([...found]);
     };
@@ -154,7 +156,9 @@ export default function App() {
     const injected = window.ethereum?.providers ?? (window.ethereum ? [window.ethereum] : []);
     const choices = [...walletChoices];
     injected.forEach((provider: any) => {
-      if (!choices.some(x => x.provider === provider)) choices.push({ name: provider.isRabby ? 'Rabby' : provider.isMetaMask ? 'MetaMask' : 'Injected wallet', provider });
+      const choice = { name: provider.isRabby ? 'Rabby' : provider.isMetaMask ? 'MetaMask' : 'Injected wallet', provider };
+      const identity = choice.name.toLowerCase();
+      if (!choices.some(x => (x.rdns || x.name).trim().toLowerCase() === identity)) choices.push(choice);
     });
     setWalletChoices(choices);
     setShowWalletPicker(true);
