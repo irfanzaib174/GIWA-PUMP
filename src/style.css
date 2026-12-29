@@ -23,3 +23,25 @@
 .launch-sticky .primary{margin:0;white-space:nowrap;min-width:180px}
 .toast{margin-bottom:100px}
 @media(max-width:520px){.wallets{width:100%;justify-content:space-between}.wallets .switch{margin:0;padding:10px;font-size:10px}.wallets .wallet{padding:10px;font-size:10px}.launch-sticky{bottom:8px;padding:9px;gap:8px}.launch-sticky span{font-size:9px}.launch-sticky .primary{min-width:130px;padding:12px 10px;font-size:10px}}
+
+
+/* Simple four-field token creation form */
+.config-advanced{margin:18px 0 24px;border:1px solid #ffffff24;border-radius:12px;background:#ffffff06;scroll-margin-top:24px}
+.config-advanced>summary{cursor:pointer;padding:15px 17px;color:#d8c6fa;font-size:12px;font-weight:800;letter-spacing:.02em;list-style:none}
+.config-advanced>summary::-webkit-details-marker{display:none}
+.config-advanced>summary:after{content:'＋';float:right;color:#b99aff}
+.config-advanced[open]>summary:after{content:'−'}
+.config-advanced .config-builder{margin:0 14px 16px}
+.config-advanced>.form-grid,.config-advanced>.preview{margin:14px}
+.token-form{margin:20px 0;padding:20px;border:1px solid #ffffff20;border-radius:14px;background:linear-gradient(145deg,#1a1625,#11131d)}
+.token-form label{display:block;color:#d8cce8;font-size:11px;font-weight:700;margin-bottom:8px}
+.token-image-row{display:flex;align-items:center;gap:16px;margin:10px 0 18px}
+.token-image-preview,.review-token-image{width:112px;height:112px;flex:0 0 112px;display:grid;place-items:center;overflow:hidden;border:1px solid #b99aff66;border-radius:14px;background:#090b12}
+.token-image-preview img,.review-token-image img{display:block;width:100%;height:100%;object-fit:contain}
+.token-image-pick{display:flex;flex-direction:column;gap:8px;min-width:0}
+.token-image-pick input{max-width:100%;color:#cfc5dc;font-size:11px}
+.token-image-pick small,.token-image-pick span{color:#958ba6;font-size:10px;overflow-wrap:anywhere}
+.token-form .form-grid{margin:0 0 14px}
+.description-field textarea{width:100%;min-height:100px;resize:vertical;padding:12px;border:1px solid #ffffff28;border-radius:9px;background:#0d0e17;color:#fff;font:12px Manrope,sans-serif}
+.review-token-image{width:72px;height:72px;flex-basis:72px;margin:12px 0}
+@media(max-width:520px){.token-form{padding:14px}.token-image-preview{width:88px;height:88px;flex-basis:88px}.token-image-row{gap:12px}}
