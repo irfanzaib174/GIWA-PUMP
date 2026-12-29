@@ -123,10 +123,10 @@ export default function App() {
   const [templateEntry, setTemplateEntry] = useState<any>(null);
   const [configPlan, setConfigPlan] = useState<any>(null);
   const [configResult, setConfigResult] = useState<any>(null);
-  const [tokenName, setTokenName] = useState('');
-  const [tokenSymbol, setTokenSymbol] = useState('');
-  const [tokenImagePreview, setTokenImagePreview] = useState('');
-  const [tokenImageName, setTokenImageName] = useState('');
+  const [tokenName, setTokenName] = useState('GIWA PUMP');
+  const [tokenSymbol, setTokenSymbol] = useState('GIPUMP');
+  const [tokenImagePreview, setTokenImagePreview] = useState('/GIWA-PUMP/giwa-pump-logo.svg');
+  const [tokenImageName, setTokenImageName] = useState('GIWA PUMP Regal Lion Logo');
   const [tokenDecimals, setTokenDecimals] = useState('9');
   const [launchPlan, setLaunchPlan] = useState<any>(null);
   const [launchResult, setLaunchResult] = useState<any>(null);
@@ -394,7 +394,7 @@ export default function App() {
       await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
       const entry = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, BigInt(configId), block.number);
       if (!entry.enabled || entry.configHash !== configEntry.configHash) throw new Error('Config changed or is no longer enabled. Reload it before continuing.');
-      const inlineMetadata = { name: tokenName.trim(), symbol: tokenSymbol.trim().toUpperCase(), description: 'Created on GIWA PUMP · GIWA Sepolia' };
+      const inlineMetadata = { name: tokenName.trim(), symbol: tokenSymbol.trim().toUpperCase(), description: 'Community-powered token for the GIWA ecosystem. Created on GIWA PUMP · GIWA Sepolia.', image: 'https://irfanzaib174.github.io/GIWA-PUMP/giwa-pump-logo.svg' };
       const generatedMetadataUri = 'data:application/json;base64,' + btoa(unescape(encodeURIComponent(JSON.stringify(inlineMetadata))));
       const tx: any = buildCreateAmmoraV4Launch({ name: tokenName.trim(), symbol: tokenSymbol.trim().toUpperCase(), metadataURI: generatedMetadataUri, creatorMetadataURI: generatedMetadataUri, tokenDecimals: decimals }, BigInt(configId), entry.config.poolCreationFee);
       const request = { account, to: launchContracts.factory, ...tx };
@@ -564,7 +564,7 @@ export default function App() {
         </div>
         <div className="form-grid"><label>Registered Config ID<input value={configId} onChange={e => { setConfigId(e.target.value); setConfigEntry(null); setLaunchPlan(null); }} placeholder="e.g. 1"/></label><button className="secondary align-end" disabled={busy} onClick={() => { setBusy(true); loadConfig().catch(e => setNotice(showError(e))).finally(() => setBusy(false)); }}>{busy ? "Verifying…" : "Load & verify Config"}</button></div>
         {configEntry && <div className="preview"><div className="preview-head"><b>Config #{configId} verified</b><span className="good">ENABLED</span></div><p>Snapshot block: {String(configEntry.snapshotBlock)} · Config hash: {short(configEntry.configHash)}</p><p>Token decimals: {configEntry.config.tokenDecimals} · Pool creation fee: {String(configEntry.config.poolCreationFee)} wei</p><button className="text-button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} Config data</button>{expanded && <pre>{stringify(configEntry.config)}</pre>}</div>}
-        <div className="form-grid"><label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label><label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label><label>Token decimals<input value={tokenDecimals} readOnly/></label></div><div className="logo-upload"><label>Token logo (PNG, JPG, WEBP or SVG · max 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={e => handleTokenImage(e.target.files?.[0])}/></label>{tokenImagePreview && <div className="logo-preview"><img src={tokenImagePreview} alt="Selected token logo preview"/><span>{tokenImageName}</span></div>}<p>Metadata is generated automatically when you preview the launch; no URL is required. Logo selection is currently a local preview and is not permanently hosted, so it may not appear for other visitors after launch.</p></div>
+        <div className="form-grid"><label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label><label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label><label>Token decimals<input value={tokenDecimals} readOnly/></label></div><div className="logo-upload"><label>Permanent token logo · hosted with GIWA PUMP</label><div className="logo-preview"><img src={tokenImagePreview} alt="GIWA PUMP token logo"/><span>{tokenImageName}</span></div><p>Logo URL: https://irfanzaib174.github.io/GIWA-PUMP/giwa-pump-logo.svg · This public image is included in the token metadata.</p></div>
         <div className="launch-action">
           <button type="button" className="primary launch-submit" disabled={busy || !configEntry || !account || wrongNetwork} onClick={previewLaunch}>{busy ? 'Preparing launch…' : 'Launch Token ↗'}</button>
           <p>{!account ? 'Connect your wallet first.' : wrongNetwork ? 'Switch to GIWA Sepolia to continue.' : !configEntry ? 'Load & verify your Registered Config ID above to enable launch.' : 'Ready to simulate. Your wallet will only open after you review and confirm the transaction.'}</p>
