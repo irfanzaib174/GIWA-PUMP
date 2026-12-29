@@ -12,12 +12,12 @@ import {
   parseAmmoraV4MigratedReceipt,
   verifyAmmoraV4CoreAtBlock,
   giwaSepoliaAutoRouteDeployment,
-  giwaSepoliaAutoRoute,
+  classifyAmmoraV4ExactInputFill,
 } from '@ammora-protocol/sdk';
 import {
   createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData,
   erc20Abi, formatUnits, http, parseUnits, zeroAddress,
-  type Address, type Hex,
+  type Address,
 } from 'viem';
 import './style.css';
 
@@ -68,11 +68,9 @@ async function planCurveAtBlock(client: any, curve: Address, p: {
   if (!baseForQuote && p.tokenIn.toLowerCase() !== state.quoteToken.toLowerCase()) {
     throw new Error('Input token is not one of this curve’s assets.');
   }
-  const { quote, fill, wouldLeaveTerminalDust } = await sdk.inspectExactInputAtBlock(
-    p.amountIn, baseForQuote, p.blockNumber,
-  );
+  const quote = await sdk.quoteExactInputAtBlock(p.amountIn, baseForQuote, p.blockNumber);
+  const fill = classifyAmmoraV4ExactInputFill(quote, baseForQuote);
   if (fill.kind === 'terminal-dust') throw new Error('Terminal dust detected. Stop before approval and request operator review.');
-  if (wouldLeaveTerminalDust) throw new Error('This buy would leave terminal dust for the next buyer. Try a different amount.');
   const boundary = p.graduationBoundary === true;
   if (boundary ? fill.kind !== 'graduation-boundary' : fill.kind !== 'full') {
     throw new Error(`Unexpected ${fill.kind} fill. Ordinary trades must fill fully; graduation-boundary trades require a separate review.`);
@@ -142,7 +140,6 @@ export default function App() {
       try {
         await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x164ce' }] });
       } catch (switchError: any) {
-        // Wallets return 4902 when GIWA Sepolia has not been added yet.
         if (switchError?.code !== 4902) throw switchError;
         await window.ethereum.request({
           method: 'wallet_addEthereumChain',
@@ -190,7 +187,6 @@ export default function App() {
     if (!account) throw new Error('Connect the Config owner or Creator wallet first.');
     if (chainId !== 91342) throw new Error('Switch to GIWA Sepolia first.');
     if (!/^\d+$/.test(configId) || BigInt(configId) <= 0n) throw new Error('Enter a valid registered Config ID.');
-    // Ammora's current GIWA launchpad guidance explicitly blocks Config #6 for new launches.
     if (BigInt(configId) === 6n) throw new Error('Config #6 is blocked by Ammora launchpad guidance. Choose a separately reviewed Config; do not substitute another ID without checking its economics and graduation reserves.');
     const block = await publicClient.getBlock({ blockTag: 'latest' });
     await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
@@ -275,7 +271,7 @@ export default function App() {
           approvalRequirements: p.approvalRequirements,
           quoteBlockNumber: blockNumber,
           quote: {
-            model: 'dbc', pool: curve, tokenIn, tokenOut: p.tokenOut, inputAsset: 'erc20', amountIn,
+            model: 'dbc', pool: curve as Address, tokenIn, tokenOut: p.tokenOut, inputAsset: 'erc20', amountIn,
             fillableAmountIn: p.quote.amountIn, remainderAmountIn: p.quote.amountLeft,
             expectedAmountOut: p.quote.amountOut, minimumAmountOut: p.quote.minimumAmountOut,
             feeAmount: p.quote.fee, feeToken: null, priceImpactBps: null, recipient: account,
@@ -354,7 +350,6 @@ export default function App() {
       <div className="stats"><div>NETWORK<b>GIWA Sepolia</b></div><div>CHAIN ID<b>91,342</b></div><div>SDK VERSION<b>0.4.4 pinned</b></div><div>INDEXED LAUNCHES<b>{loading ? '…' : launches.length}</b></div></div>
 
       {tab === 'Explore' && <section className="section"><div className="heading"><div><label>LIVE FROM AMMORA DATA API</label><h2>Explore launches</h2><p>Token launches indexed on GIWA Sepolia.</p></div><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search token or symbol…"/></div>{loading ? <div className="empty">Loading indexed launches…</div> : filtered.length ? <div className="grid">{filtered.map((x, i) => <article key={String(x.token ?? x.address ?? i)}><div className="tokenicon">{String(x.symbol ?? 'G').slice(0, 1)}</div><small className="status">{String(x.status ?? 'INDEXED')}</small><h3>{String(x.name ?? 'Unnamed token')}</h3><label>{String(x.symbol ?? '—')}</label><p>{String(x.token ?? x.address ?? 'Token address unavailable')}</p><footer>GIWA Sepolia <button onClick={() => { setCurve(String(x.curve ?? x.curveAddress ?? '')); setTab('Trade'); }}>Trade ↗</button></footer></article>)}</div> : <div className="empty">No indexed launches found yet.</div>}</section>}
-
       {tab === 'Launch token' && <section className="section narrow"><label>01 / TOKEN CREATOR STUDIO</label><h2>Create a token launch</h2><p>Choose an enabled immutable Config. Its registered economics, quote asset, fee recipients and graduation rules remain attached to the launch.</p>
         <div className="form-grid"><label>Registered Config ID<input value={configId} onChange={e => { setConfigId(e.target.value); setConfigEntry(null); setLaunchPlan(null); }} placeholder="e.g. 1"/></label><button className="secondary align-end" disabled={busy || !account || wrongNetwork} onClick={() => loadConfig().catch(e => setNotice(showError(e)))}>Load & verify Config</button></div>
         {configEntry && <div className="preview"><div className="preview-head"><b>Config #{configId} verified</b><span className="good">ENABLED</span></div><p>Snapshot block: {String(configEntry.snapshotBlock)} · Config hash: {short(configEntry.configHash)}</p><p>Token decimals: {configEntry.config.tokenDecimals} · Pool creation fee: {String(configEntry.config.poolCreationFee)} wei</p><button className="text-button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} Config data</button>{expanded && <pre>{stringify(configEntry.config)}</pre>}</div>}
@@ -364,17 +359,14 @@ export default function App() {
         {launchPlan && <div className="preview"><div className="preview-head"><b>Transaction review</b><span className="good">SIMULATION PASSED</span></div><p><b>{launchPlan.tokenName} (${launchPlan.tokenSymbol})</b> · Config #{launchPlan.configId} · {launchPlan.decimals} decimals</p><p>Factory: {launchContracts.factory}</p><p>Creation fee: {String(launchPlan.nativeFee)} wei · Estimated gas: {String(launchPlan.gas)}</p><p>Snapshot block: {String(launchPlan.blockNumber)}</p><pre>{stringify({to: launchPlan.request.to, value: launchPlan.request.value, data: launchPlan.request.data})}</pre><button className="primary" disabled={busy} onClick={confirmLaunch}>Confirm & open wallet</button><button className="secondary" onClick={() => setLaunchPlan(null)}>Cancel preview</button></div>}
         {launchResult && <div className="preview success"><b>Launch confirmed</b><p>Token: {launchResult.token}</p><p>Bonding curve: {launchResult.curve}</p><p>Transaction: {launchResult.hash}</p><button className="secondary" onClick={() => { setCurve(launchResult.curve); setTab('Trade'); }}>Open trade screen</button></div>}
       </section>}
-
       {tab === 'Trade' && <section className="section narrow"><label>02 / BONDING CURVE TERMINAL</label><h2>Buy & sell</h2><p>Quotes are bound to a chain snapshot. Terminal-dust and unsafe partial fills are blocked before any approval.</p><label>Bonding curve address<input value={curve} onChange={e => { setCurve(e.target.value); setPrepared(null); }} placeholder="0x…"/></label><div className="toggle-row"><button className={direction === 'buy' ? 'active' : ''} onClick={() => { setDirection('buy'); setPrepared(null); }}>Buy token</button><button className={direction === 'sell' ? 'active' : ''} onClick={() => { setDirection('sell'); setPrepared(null); }}>Sell token</button></div><div className="form-grid"><label>Amount in<input value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.0"/></label><label>Slippage (bps)<input value={slippage} onChange={e => setSlippage(e.target.value)} placeholder="50"/></label></div><button className="primary" disabled={busy || !account || wrongNetwork} onClick={previewTrade}>{busy ? 'Quoting…' : 'Get quote & prepare trade'}</button>
         {prepared && <div className="preview"><div className="preview-head"><b>Trade plan</b><span className="good">READY TO REVIEW</span></div><p>Input: {formatUnits(prepared.quote.amountIn, prepared.decimals)} {short(prepared.tokenIn)}</p><p>Expected output: {String(prepared.quote.expectedAmountOut)} raw units</p><p>Minimum output: {String(prepared.quote.minimumAmountOut)} raw units</p><p>Fee: {String(prepared.quote.feeAmount)} raw units · Quote block: {String(prepared.blockNumber)}</p><p>Fill type: {prepared.fill.kind}</p><p>Approval target: {prepared.approvalRequirements.map((a: any) => a.spender).join(', ')}</p><p>Approval amount: {prepared.approvalRequirements.map((a: any) => String(a.amount)).join(', ')}</p><div className="notice">The SDK execution flow rechecks the quote, requests only the required approval, simulates immediately before sending and reconciles the received amount from the receipt block.</div><button className="primary" disabled={busy} onClick={confirmTrade}>Confirm trade & open wallet</button><button className="secondary" onClick={() => setPrepared(null)}>Cancel</button></div>}
         {tradeResult && <div className="preview success"><b>Trade confirmed</b><p>Transaction: {tradeResult.hash}</p><p>Actual received: {String(tradeResult.amountReceived)} raw units</p><p>Receipt block: {String(tradeResult.receipt.blockNumber)}</p></div>}
       </section>}
-
       {tab === 'Graduate' && <section className="section narrow"><label>03 / GRADUATION</label><h2>Graduate a completed curve</h2><p>Graduation is a separate transaction after the curve reaches ReadyToMigrate. The app checks the current state and simulates migration before requesting a signature.</p><label>Bonding curve address<input value={migrationCurve} onChange={e => setMigrationCurve(e.target.value)} placeholder="0x…"/></label><button className="primary" disabled={busy || !account || wrongNetwork} onClick={previewMigration}>{busy ? 'Checking…' : 'Preview migration'}</button>
         {migrationPlan && <div className="preview"><div className="preview-head"><b>Migration plan</b><span className="good">SIMULATION PASSED</span></div><p>Curve: {migrationPlan.curve}</p><p>State: ReadyToMigrate · Snapshot block: {String(migrationPlan.blockNumber)}</p><p>Estimated gas: {String(migrationPlan.gas)}</p><pre>{stringify(migrationPlan.transaction)}</pre><button className="primary" onClick={confirmMigration} disabled={busy}>Confirm migration & open wallet</button><button className="secondary" onClick={() => setMigrationPlan(null)}>Cancel</button></div>}
         {migrationResult && <div className="preview success"><b>Graduation confirmed</b><p>Canonical pool: {migrationResult.canonicalPool}</p><p>Transaction: {migrationResult.hash}</p></div>}
       </section>}
-
       {tab === 'How it works' && <section className="section"><label>THE LAUNCH LIFECYCLE</label><h2>From idea to market</h2><div className="steps">{[['01','Select a Config','Choose an enabled immutable Config and inspect its economics, recipients and fee rules.'],['02','Create a token','Preview factory, Config, native creation fee and gas. The Creator signs from their own wallet.'],['03','Trade the bonding curve','Get a snapshot quote, inspect the fee and exact approval, then confirm the SDK-prepared trade.'],['04','Graduate to liquidity','When the curve is ReadyToMigrate, preview and submit the separate migration transaction. Verify the canonical pool.']].map(s => <article key={s[0]}><label>{s[0]}</label><div><h3>{s[1]}</h3><p>{s[2]}</p></div></article>)}</div><div className="notice">Testnet software only. SDK 0.4.4 is pinned exactly. Never share a seed phrase or private key; signing happens in your connected wallet.</div></section>}
     </main>
     <div className="toast">{notice}</div>
