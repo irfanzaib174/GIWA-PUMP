@@ -15,3 +15,11 @@
 .config-builder{margin:18px 0 24px}.template-list{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.template-list button{padding:9px 12px;border:1px solid #ffffff25;border-radius:8px;background:#ffffff08;color:#c9c0d8;font:10px 'DM Mono'}.template-list button.active{border-color:#b99aff;background:#4b3478;color:#fff}.config-builder>p{font-size:11px;line-height:1.7;color:#b9b1c5}.config-builder .primary,.config-builder .secondary{margin-top:12px}
 
 .launch-top-action{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0 22px;padding:14px;border:1px solid #9b7be855;border-radius:12px;background:#241b35}.launch-top-action .launch-submit{min-width:180px}.launch-top-action span{font-size:11px;color:#bdb2ce}.config-builder{scroll-margin-top:24px}
+
+
+/* Persistent network and final launch controls */
+.launch-sticky{position:fixed;z-index:900;left:50%;bottom:16px;transform:translateX(-50%);width:min(760px,calc(100% - 28px));display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border:1px solid #b99aff88;border-radius:14px;background:#171222f2;box-shadow:0 12px 45px #000b;backdrop-filter:blur(14px)}
+.launch-sticky span{color:#d6c9e8;font-size:11px;line-height:1.5}
+.launch-sticky .primary{margin:0;white-space:nowrap;min-width:180px}
+.toast{margin-bottom:100px}
+@media(max-width:520px){.wallets{width:100%;justify-content:space-between}.wallets .switch{margin:0;padding:10px;font-size:10px}.wallets .wallet{padding:10px;font-size:10px}.launch-sticky{bottom:8px;padding:9px;gap:8px}.launch-sticky span{font-size:9px}.launch-sticky .primary{min-width:130px;padding:12px 10px;font-size:10px}}
