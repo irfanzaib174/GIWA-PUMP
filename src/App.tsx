@@ -1,0 +1,383 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AmmoraDataApiClient,
+  AmmoraV4LaunchCurveClient,
+  PreparedExactInputSwap,
+  AMMORA_FEE_POLICY_VERSION,
+  ammoraLaunchFactoryV4Abi,
+  ammoraLaunchPoolV4Abi,
+  buildCreateAmmoraV4Launch,
+  getAmmoraV4ConfigAtBlock,
+  parseAmmoraV4LaunchCreatedReceipt,
+  parseAmmoraV4MigratedReceipt,
+  verifyAmmoraV4CoreAtBlock,
+  giwaSepoliaAutoRouteDeployment,
+  giwaSepoliaAutoRoute,
+} from '@ammora-protocol/sdk';
+import {
+  createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData,
+  erc20Abi, formatUnits, http, parseUnits, zeroAddress,
+  type Address, type Hex,
+} from 'viem';
+import './style.css';
+
+declare global { interface Window { ethereum?: any } }
+
+const deployment = giwaSepoliaAutoRouteDeployment;
+const launchContracts = deployment.contracts.launch;
+const RPC = deployment.chain.rpcUrls[0];
+const chain = defineChain({
+  id: 91342,
+  name: 'GIWA Sepolia',
+  nativeCurrency: deployment.chain.nativeCurrency,
+  rpcUrls: { default: { http: [RPC] } },
+});
+const DATA_API = 'https://ammora-giwa-sepolia-data.fly.dev';
+const PREFERRED_OWNER_FEE_PERCENT = 1.5;
+const core = {
+  configRegistry: launchContracts.configRegistry,
+  launchFactory: launchContracts.factory,
+  graduationAdapter: launchContracts.graduationAdapter,
+  feePolicy: launchContracts.feePolicy,
+};
+const short = (s?: string) => s ? `${s.slice(0, 6)}…${s.slice(-4)}` : '—';
+const showError = (e: unknown) => e instanceof Error ? e.message : String(e);
+const stringify = (v: unknown) => JSON.stringify(v, (_k, x) => typeof x === 'bigint' ? x.toString() : x, 2);
+
+async function planCurveAtBlock(client: any, curve: Address, p: {
+  blockNumber: bigint; tokenIn: Address; amountIn: bigint; recipient: Address;
+  deadline: bigint; slippageBps: number; graduationBoundary?: boolean;
+}) {
+  if (p.amountIn <= 0n || !Number.isSafeInteger(p.slippageBps) || p.slippageBps < 0 || p.slippageBps > 1000) {
+    throw new Error('Enter a positive amount and slippage from 0 to 1000 bps.');
+  }
+  await verifyAmmoraV4CoreAtBlock(client, core, p.blockNumber);
+  const sdk = new AmmoraV4LaunchCurveClient(client, curve, core);
+  const state = await sdk.getStateAtBlock(p.blockNumber);
+  const factoryToken = await client.readContract({
+    address: core.launchFactory, abi: ammoraLaunchFactoryV4Abi,
+    functionName: 'tokenForCurve', args: [curve], blockNumber: p.blockNumber,
+  });
+  if (factoryToken === zeroAddress || factoryToken.toLowerCase() !== state.baseToken.toLowerCase()
+    || state.feePolicy.toLowerCase() !== core.feePolicy.toLowerCase()
+    || state.feePolicyVersion !== AMMORA_FEE_POLICY_VERSION) {
+    throw new Error('This curve is not authenticated against the selected GIWA deployment and fee policy.');
+  }
+  if (state.status !== 1) throw new Error(`Curve is not active (status ${state.status}).`);
+  const baseForQuote = p.tokenIn.toLowerCase() === state.baseToken.toLowerCase();
+  if (!baseForQuote && p.tokenIn.toLowerCase() !== state.quoteToken.toLowerCase()) {
+    throw new Error('Input token is not one of this curve’s assets.');
+  }
+  const { quote, fill, wouldLeaveTerminalDust } = await sdk.inspectExactInputAtBlock(
+    p.amountIn, baseForQuote, p.blockNumber,
+  );
+  if (fill.kind === 'terminal-dust') throw new Error('Terminal dust detected. Stop before approval and request operator review.');
+  if (wouldLeaveTerminalDust) throw new Error('This buy would leave terminal dust for the next buyer. Try a different amount.');
+  const boundary = p.graduationBoundary === true;
+  if (boundary ? fill.kind !== 'graduation-boundary' : fill.kind !== 'full') {
+    throw new Error(`Unexpected ${fill.kind} fill. Ordinary trades must fill fully; graduation-boundary trades require a separate review.`);
+  }
+  const minimum = quote.amountOut * BigInt(10_000 - p.slippageBps) / 10_000n;
+  const minimumAmountOut = minimum === 0n ? 1n : minimum;
+  return {
+    state, quote: { ...quote, minimumAmountOut }, fill, baseForQuote,
+    tokenOut: baseForQuote ? state.quoteToken : state.baseToken,
+    transaction: {
+      to: curve,
+      data: encodeFunctionData({
+        abi: ammoraLaunchPoolV4Abi,
+        functionName: 'swapExactInput',
+        args: [p.amountIn, minimumAmountOut, baseForQuote, fill.allowPartialFill, p.recipient, p.deadline],
+      }),
+    },
+    approvalRequirements: [{ token: p.tokenIn, spender: curve, amount: quote.amountIn }],
+  };
+}
+
+export default function App() {
+  const [account, setAccount] = useState<Address | ''>('');
+  const [chainId, setChainId] = useState<number | null>(null);
+  const [tab, setTab] = useState('Explore');
+  const [launches, setLaunches] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [notice, setNotice] = useState('Connect Rabby or MetaMask to start.');
+  const [busy, setBusy] = useState(false);
+  const [configId, setConfigId] = useState('');
+  const [configEntry, setConfigEntry] = useState<any>(null);
+  const [tokenName, setTokenName] = useState('');
+  const [tokenSymbol, setTokenSymbol] = useState('');
+  const [metadataUri, setMetadataUri] = useState('');
+  const [tokenDecimals, setTokenDecimals] = useState('9');
+  const [launchPlan, setLaunchPlan] = useState<any>(null);
+  const [launchResult, setLaunchResult] = useState<any>(null);
+  const [curve, setCurve] = useState('');
+  const [direction, setDirection] = useState<'buy' | 'sell'>('buy');
+  const [amount, setAmount] = useState('');
+  const [slippage, setSlippage] = useState('50');
+  const [prepared, setPrepared] = useState<any>(null);
+  const [tradeResult, setTradeResult] = useState<any>(null);
+  const [migrationPlan, setMigrationPlan] = useState<any>(null);
+  const [migrationResult, setMigrationResult] = useState<any>(null);
+  const [migrationCurve, setMigrationCurve] = useState('');
+  const [expanded, setExpanded] = useState(false);
+
+  const publicClient = useMemo(() => createPublicClient({ chain, transport: http(RPC, { retryCount: 1 }) }), []);
+  const walletClient = useMemo(() => account && window.ethereum
+    ? createWalletClient({ chain, account, transport: custom(window.ethereum) }) : null, [account, chainId]);
+
+  async function connect() {
+    try {
+      if (!window.ethereum) throw new Error('Install Rabby or MetaMask first.');
+      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      const currentChain = await window.ethereum.request({ method: 'eth_chainId' });
+      setAccount((accounts?.[0] ?? '') as Address | '');
+      setChainId(parseInt(currentChain, 16));
+      setNotice('Wallet connected.');
+    } catch (e) { setNotice(showError(e)); }
+  }
+  async function switchNetwork() {
+    try {
+      if (!window.ethereum) throw new Error('Install Rabby or MetaMask first.');
+      try {
+        await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x164ce' }] });
+      } catch (switchError: any) {
+        // Wallets return 4902 when GIWA Sepolia has not been added yet.
+        if (switchError?.code !== 4902) throw switchError;
+        await window.ethereum.request({
+          method: 'wallet_addEthereumChain',
+          params: [{
+            chainId: '0x164ce',
+            chainName: 'GIWA Sepolia',
+            nativeCurrency: deployment.chain.nativeCurrency,
+            rpcUrls: [RPC],
+            blockExplorerUrls: ['https://sepolia.giwa.io'],
+          }],
+        });
+      }
+      const c = await window.ethereum.request({ method: 'eth_chainId' });
+      setChainId(parseInt(c, 16));
+      setNotice('GIWA Sepolia selected.');
+    } catch (e) { setNotice(showError(e)); }
+  }
+  function disconnect() { setAccount(''); setChainId(null); setPrepared(null); setLaunchPlan(null); setMigrationPlan(null); setNotice('Wallet disconnected from this app.'); }
+
+  useEffect(() => {
+    const onAccounts = (a: string[]) => setAccount((a?.[0] ?? '') as Address | '');
+    const onChain = (c: string) => setChainId(parseInt(c, 16));
+    window.ethereum?.on?.('accountsChanged', onAccounts);
+    window.ethereum?.on?.('chainChanged', onChain);
+    return () => { window.ethereum?.removeListener?.('accountsChanged', onAccounts); window.ethereum?.removeListener?.('chainChanged', onChain); };
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const api = new AmmoraDataApiClient(DATA_API);
+        const result: any = await api.getLaunches({ chainId: 91_342n });
+        const rows = Array.isArray(result) ? result : result?.launches ?? [];
+        if (!cancelled) setLaunches(rows);
+      } catch (e) { if (!cancelled) setNotice(`Launch index unavailable: ${showError(e)}`); }
+      finally { if (!cancelled) setLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const filtered = useMemo(() => launches.filter((x: any) =>
+    `${x.name ?? ''} ${x.symbol ?? ''} ${x.token ?? x.address ?? ''}`.toLowerCase().includes(search.toLowerCase())), [launches, search]);
+
+  async function loadConfig() {
+    if (!account) throw new Error('Connect the Config owner or Creator wallet first.');
+    if (chainId !== 91342) throw new Error('Switch to GIWA Sepolia first.');
+    if (!/^\d+$/.test(configId) || BigInt(configId) <= 0n) throw new Error('Enter a valid registered Config ID.');
+    // Ammora's current GIWA launchpad guidance explicitly blocks Config #6 for new launches.
+    if (BigInt(configId) === 6n) throw new Error('Config #6 is blocked by Ammora launchpad guidance. Choose a separately reviewed Config; do not substitute another ID without checking its economics and graduation reserves.');
+    const block = await publicClient.getBlock({ blockTag: 'latest' });
+    await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
+    const entry = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, BigInt(configId), block.number);
+    if (!entry.enabled) throw new Error('This Config is disabled and cannot be used for a new launch.');
+    setConfigEntry({ ...entry, snapshotBlock: block.number });
+    setTokenDecimals(String(entry.config.tokenDecimals));
+    setNotice(`Config #${configId} verified at block ${block.number}.`);
+  }
+
+  async function previewLaunch() {
+    setBusy(true); setLaunchPlan(null); setLaunchResult(null);
+    try {
+      if (!account || !walletClient) throw new Error('Connect your Creator wallet.');
+      if (chainId !== 91342) throw new Error('Switch to GIWA Sepolia.');
+      if (!configEntry) throw new Error('Load and verify a registered Config first.');
+      if (BigInt(configId) === 6n) throw new Error('Config #6 is blocked by Ammora launchpad guidance. Select a separately reviewed Config.');
+      if (!tokenName.trim() || !/^[A-Za-z0-9]{2,10}$/.test(tokenSymbol.trim())) throw new Error('Enter a token name and a 2–10 character symbol.');
+      if (!metadataUri.trim()) throw new Error('Enter a token metadata URI (IPFS or HTTPS).');
+      const decimals = Number(tokenDecimals);
+      if (decimals !== configEntry.config.tokenDecimals || decimals < 6 || decimals > 9) throw new Error('Token decimals must match the immutable Config (6–9).');
+      const block = await publicClient.getBlock({ blockTag: 'latest' });
+      await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
+      const entry = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, BigInt(configId), block.number);
+      if (!entry.enabled || entry.configHash !== configEntry.configHash) throw new Error('Config changed or is no longer enabled. Reload it before continuing.');
+      const tx: any = buildCreateAmmoraV4Launch({ name: tokenName.trim(), symbol: tokenSymbol.trim().toUpperCase(), metadataURI: metadataUri.trim(), creatorMetadataURI: metadataUri.trim(), tokenDecimals: decimals }, BigInt(configId), entry.config.poolCreationFee);
+      const request = { account, to: launchContracts.factory, ...tx };
+      const simulation = await publicClient.call({ account, to: launchContracts.factory, data: tx.data, value: tx.value ?? 0n, blockNumber: block.number });
+      const gas = await publicClient.estimateGas({ account, to: launchContracts.factory, data: tx.data, value: tx.value ?? 0n });
+      const nativeFee = tx.value ?? 0n;
+      setLaunchPlan({ request, blockNumber: block.number, configHash: entry.configHash, configId, tokenName: tokenName.trim(), tokenSymbol: tokenSymbol.trim().toUpperCase(), metadataUri: metadataUri.trim(), decimals, nativeFee, gas, simulation: simulation.data ?? 'Simulation succeeded' });
+      setNotice('Launch transaction simulated. Review the plan, then confirm to open your wallet.');
+    } catch (e) { setNotice(showError(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function confirmLaunch() {
+    if (!launchPlan || !walletClient || !account) return;
+    setBusy(true);
+    try {
+      const hash = await walletClient.sendTransaction(launchPlan.request);
+      setNotice(`Launch submitted: ${hash}. Waiting for confirmation…`);
+      const receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 2 });
+      if (receipt.status !== 'success') throw new Error('Launch transaction reverted.');
+      const created = parseAmmoraV4LaunchCreatedReceipt(receipt as any, launchContracts.factory);
+      if (created.configId !== BigInt(configId) || created.configHash !== launchPlan.configHash) throw new Error('Launch receipt does not match the selected Config.');
+      setLaunchResult({ hash, blockNumber: receipt.blockNumber, ...created });
+      setLaunchPlan(null);
+      setCurve(created.curve);
+      setNotice('Token launch confirmed and reconciled from its canonical receipt.');
+      const api = new AmmoraDataApiClient(DATA_API);
+      const result: any = await api.getLaunches({ chainId: 91_342n });
+      setLaunches(Array.isArray(result) ? result : result?.launches ?? []);
+    } catch (e) { setNotice(showError(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function previewTrade() {
+    setBusy(true); setPrepared(null); setTradeResult(null);
+    try {
+      if (!account || !walletClient) throw new Error('Connect your trader wallet.');
+      if (chainId !== 91342) throw new Error('Switch to GIWA Sepolia.');
+      if (!/^0x[0-9a-fA-F]{40}$/.test(curve)) throw new Error('Enter a valid bonding-curve address.');
+      if (!/^\d+(\.\d+)?$/.test(amount)) throw new Error('Enter a valid positive amount.');
+      const blockNumber = await publicClient.getBlockNumber();
+      const sdk = new AmmoraV4LaunchCurveClient(publicClient as any, curve as Address, core);
+      const state = await sdk.getStateAtBlock(blockNumber);
+      const tokenIn = (direction === 'buy' ? state.quoteToken : state.baseToken) as Address;
+      const decimals = await publicClient.readContract({ address: tokenIn, abi: erc20Abi, functionName: 'decimals' });
+      const amountIn = parseUnits(amount, decimals);
+      const slip = Number(slippage);
+      const nextBlock = await publicClient.getBlock({ blockNumber });
+      const p = await planCurveAtBlock(publicClient, curve as Address, {
+        blockNumber, tokenIn, amountIn, recipient: account,
+        deadline: nextBlock.timestamp + 20n * 60n,
+        slippageBps: slip,
+      });
+      const plan = await PreparedExactInputSwap.create({
+        client: publicClient as any, chainId: 91342, payer: account, quoteTtlMs: 30_000,
+        createPlan: async () => ({
+          transaction: p.transaction,
+          approvalRequirements: p.approvalRequirements,
+          quoteBlockNumber: blockNumber,
+          quote: {
+            model: 'dbc', pool: curve, tokenIn, tokenOut: p.tokenOut, inputAsset: 'erc20', amountIn,
+            fillableAmountIn: p.quote.amountIn, remainderAmountIn: p.quote.amountLeft,
+            expectedAmountOut: p.quote.amountOut, minimumAmountOut: p.quote.minimumAmountOut,
+            feeAmount: p.quote.fee, feeToken: null, priceImpactBps: null, recipient: account,
+            details: { snapshotBlock: blockNumber, fill: p.fill, curveState: p.state },
+          },
+        }),
+      });
+      setPrepared({ instance: plan, quote: plan.quote, approvalRequirements: p.approvalRequirements, tokenIn, tokenOut: p.tokenOut, decimals, blockNumber, fill: p.fill });
+      setNotice('Trade quoted and prepared. Review the exact input, output, minimum and approval target before confirming.');
+    } catch (e) { setNotice(showError(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function confirmTrade() {
+    if (!prepared || !walletClient) return;
+    setBusy(true);
+    try {
+      const result = await prepared.instance.execute(walletClient as any, { onStatus: (s: unknown) => setNotice(`Trade status: ${stringify(s)}`) });
+      if (result.amountReceived === null) throw new Error('Swap succeeded, but receipt-block output reconciliation was unavailable.');
+      setTradeResult({ ...result, tokenIn: prepared.tokenIn, tokenOut: prepared.tokenOut, expected: prepared.quote.expectedAmountOut, minimum: prepared.quote.minimumAmountOut });
+      setPrepared(null);
+      setNotice('Trade confirmed and output reconciled from the receipt block.');
+    } catch (e) { setNotice(showError(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function previewMigration() {
+    setBusy(true); setMigrationPlan(null); setMigrationResult(null);
+    try {
+      if (!account || !walletClient) throw new Error('Connect the migration caller wallet.');
+      if (chainId !== 91342) throw new Error('Switch to GIWA Sepolia.');
+      if (!/^0x[0-9a-fA-F]{40}$/.test(migrationCurve)) throw new Error('Enter a valid curve address.');
+      const block = await publicClient.getBlock({ blockTag: 'latest' });
+      await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
+      const sdk = new AmmoraV4LaunchCurveClient(publicClient as any, migrationCurve as Address, { launchFactory: core.launchFactory, feePolicy: core.feePolicy });
+      const state = await sdk.getStateAtBlock(block.number);
+      if (state.status === 3) throw new Error(`Already migrated. Canonical pool: ${state.canonicalPool}`);
+      if (state.status !== 2) throw new Error(`Migration requires ReadyToMigrate (2); current status is ${state.status}.`);
+      const plan = await sdk.planMigrateAtBlock(block.number);
+      await publicClient.call({ account, ...plan.transaction, blockNumber: block.number } as any);
+      const gas = await publicClient.estimateGas({ account, ...plan.transaction } as any);
+      setMigrationPlan({ curve: migrationCurve, blockNumber: block.number, state, transaction: plan.transaction, gas });
+      setNotice('Migration simulated successfully. This is a separate transaction from the final bonding-curve buy.');
+    } catch (e) { setNotice(showError(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function confirmMigration() {
+    if (!migrationPlan || !walletClient) return;
+    setBusy(true);
+    try {
+      const hash = await walletClient.sendTransaction({ account: account as Address, ...migrationPlan.transaction });
+      setNotice(`Migration submitted: ${hash}. Waiting for confirmation…`);
+      const receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 2 });
+      if (receipt.status !== 'success') throw new Error('Migration reverted.');
+      const migrated = parseAmmoraV4MigratedReceipt(receipt as any, migrationPlan.curve as Address);
+      const sdk = new AmmoraV4LaunchCurveClient(publicClient as any, migrationPlan.curve as Address, { launchFactory: core.launchFactory, feePolicy: core.feePolicy });
+      const actual = await sdk.getStateAtBlock(receipt.blockNumber);
+      if (actual.status !== 3 || actual.canonicalPool.toLowerCase() !== migrated.canonicalPool.toLowerCase()) throw new Error('Migration event and canonical pool state do not match.');
+      setMigrationResult({ hash, blockNumber: receipt.blockNumber, ...migrated });
+      setMigrationPlan(null);
+      setNotice('Graduation completed. Canonical pool verified from receipt and chain state.');
+    } catch (e) { setNotice(showError(e)); }
+    finally { setBusy(false); }
+  }
+
+  const wrongNetwork = !!account && chainId !== 91342;
+  return <div className="shell">
+    <header>
+      <a className="brand"><b>G</b><span>GIWA<span>PUMP</span><small>POWERED BY AMMORA · SDK 0.4.4</small></span></a>
+      <nav>{['Explore', 'Launch token', 'Trade', 'Graduate', 'How it works'].map(t => <button key={t} className={tab === t ? 'selected' : ''} onClick={() => setTab(t)}>{t}</button>)}</nav>
+      <div className="wallets">{wrongNetwork && <button className="switch" onClick={switchNetwork}>Switch network</button>}{account ? <button className="wallet" onClick={disconnect}>● {short(account)} · Disconnect</button> : <button className="wallet" onClick={connect}>Connect wallet ↗</button>}</div>
+    </header>
+    <main>
+      <section className="hero"><div><label>● GIWA SEPOLIA · TESTNET</label><h1>Ideas become<br/><em>on-chain markets.</em></h1><p>Create community tokens, trade their bonding curves and graduate successful launches into liquidity pools. Every transaction is simulated and shown before your wallet is asked to sign.</p><button className="primary" onClick={() => setTab('Launch token')}>Start a launch ↗</button><button className="secondary" onClick={() => setTab('Explore')}>Explore markets</button><small className="chain">CHAIN ID <b>91342</b> · SDK <b>0.4.4</b> · OWNER FEE PREFERENCE <b>1.5%</b></small></div><div className="art"><div className="coin">G<small>GIWA</small></div><aside>NETWORK<br/><b>GIWA TESTNET</b></aside><aside>MARKET ENGINE<br/><b>AMMORA V4</b></aside></div></section>
+      <div className="stats"><div>NETWORK<b>GIWA Sepolia</b></div><div>CHAIN ID<b>91,342</b></div><div>SDK VERSION<b>0.4.4 pinned</b></div><div>INDEXED LAUNCHES<b>{loading ? '…' : launches.length}</b></div></div>
+
+      {tab === 'Explore' && <section className="section"><div className="heading"><div><label>LIVE FROM AMMORA DATA API</label><h2>Explore launches</h2><p>Token launches indexed on GIWA Sepolia.</p></div><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search token or symbol…"/></div>{loading ? <div className="empty">Loading indexed launches…</div> : filtered.length ? <div className="grid">{filtered.map((x, i) => <article key={String(x.token ?? x.address ?? i)}><div className="tokenicon">{String(x.symbol ?? 'G').slice(0, 1)}</div><small className="status">{String(x.status ?? 'INDEXED')}</small><h3>{String(x.name ?? 'Unnamed token')}</h3><label>{String(x.symbol ?? '—')}</label><p>{String(x.token ?? x.address ?? 'Token address unavailable')}</p><footer>GIWA Sepolia <button onClick={() => { setCurve(String(x.curve ?? x.curveAddress ?? '')); setTab('Trade'); }}>Trade ↗</button></footer></article>)}</div> : <div className="empty">No indexed launches found yet.</div>}</section>}
+
+      {tab === 'Launch token' && <section className="section narrow"><label>01 / TOKEN CREATOR STUDIO</label><h2>Create a token launch</h2><p>Choose an enabled immutable Config. Its registered economics, quote asset, fee recipients and graduation rules remain attached to the launch.</p>
+        <div className="form-grid"><label>Registered Config ID<input value={configId} onChange={e => { setConfigId(e.target.value); setConfigEntry(null); setLaunchPlan(null); }} placeholder="e.g. 1"/></label><button className="secondary align-end" disabled={busy || !account || wrongNetwork} onClick={() => loadConfig().catch(e => setNotice(showError(e)))}>Load & verify Config</button></div>
+        {configEntry && <div className="preview"><div className="preview-head"><b>Config #{configId} verified</b><span className="good">ENABLED</span></div><p>Snapshot block: {String(configEntry.snapshotBlock)} · Config hash: {short(configEntry.configHash)}</p><p>Token decimals: {configEntry.config.tokenDecimals} · Pool creation fee: {String(configEntry.config.poolCreationFee)} wei</p><button className="text-button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} Config data</button>{expanded && <pre>{stringify(configEntry.config)}</pre>}</div>}
+        <div className="form-grid"><label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label><label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label><label>Metadata URI<input value={metadataUri} onChange={e => setMetadataUri(e.target.value)} placeholder="ipfs://… or https://…"/></label><label>Token decimals<input value={tokenDecimals} readOnly/></label></div>
+        <div className="notice">Fee preference: <b>{PREFERRED_OWNER_FEE_PERCENT}% owner fee</b>. The actual fee split is read from the selected immutable Config. If that Config does not support the preference, this app will not silently rewrite it; select a verified supported Config/preset or ask the operator to choose another.</div>
+        <button className="primary" disabled={busy || !configEntry || !account || wrongNetwork} onClick={previewLaunch}>{busy ? 'Preparing…' : 'Preview launch transaction'}</button>
+        {launchPlan && <div className="preview"><div className="preview-head"><b>Transaction review</b><span className="good">SIMULATION PASSED</span></div><p><b>{launchPlan.tokenName} (${launchPlan.tokenSymbol})</b> · Config #{launchPlan.configId} · {launchPlan.decimals} decimals</p><p>Factory: {launchContracts.factory}</p><p>Creation fee: {String(launchPlan.nativeFee)} wei · Estimated gas: {String(launchPlan.gas)}</p><p>Snapshot block: {String(launchPlan.blockNumber)}</p><pre>{stringify({to: launchPlan.request.to, value: launchPlan.request.value, data: launchPlan.request.data})}</pre><button className="primary" disabled={busy} onClick={confirmLaunch}>Confirm & open wallet</button><button className="secondary" onClick={() => setLaunchPlan(null)}>Cancel preview</button></div>}
+        {launchResult && <div className="preview success"><b>Launch confirmed</b><p>Token: {launchResult.token}</p><p>Bonding curve: {launchResult.curve}</p><p>Transaction: {launchResult.hash}</p><button className="secondary" onClick={() => { setCurve(launchResult.curve); setTab('Trade'); }}>Open trade screen</button></div>}
+      </section>}
+
+      {tab === 'Trade' && <section className="section narrow"><label>02 / BONDING CURVE TERMINAL</label><h2>Buy & sell</h2><p>Quotes are bound to a chain snapshot. Terminal-dust and unsafe partial fills are blocked before any approval.</p><label>Bonding curve address<input value={curve} onChange={e => { setCurve(e.target.value); setPrepared(null); }} placeholder="0x…"/></label><div className="toggle-row"><button className={direction === 'buy' ? 'active' : ''} onClick={() => { setDirection('buy'); setPrepared(null); }}>Buy token</button><button className={direction === 'sell' ? 'active' : ''} onClick={() => { setDirection('sell'); setPrepared(null); }}>Sell token</button></div><div className="form-grid"><label>Amount in<input value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.0"/></label><label>Slippage (bps)<input value={slippage} onChange={e => setSlippage(e.target.value)} placeholder="50"/></label></div><button className="primary" disabled={busy || !account || wrongNetwork} onClick={previewTrade}>{busy ? 'Quoting…' : 'Get quote & prepare trade'}</button>
+        {prepared && <div className="preview"><div className="preview-head"><b>Trade plan</b><span className="good">READY TO REVIEW</span></div><p>Input: {formatUnits(prepared.quote.amountIn, prepared.decimals)} {short(prepared.tokenIn)}</p><p>Expected output: {String(prepared.quote.expectedAmountOut)} raw units</p><p>Minimum output: {String(prepared.quote.minimumAmountOut)} raw units</p><p>Fee: {String(prepared.quote.feeAmount)} raw units · Quote block: {String(prepared.blockNumber)}</p><p>Fill type: {prepared.fill.kind}</p><p>Approval target: {prepared.approvalRequirements.map((a: any) => a.spender).join(', ')}</p><p>Approval amount: {prepared.approvalRequirements.map((a: any) => String(a.amount)).join(', ')}</p><div className="notice">The SDK execution flow rechecks the quote, requests only the required approval, simulates immediately before sending and reconciles the received amount from the receipt block.</div><button className="primary" disabled={busy} onClick={confirmTrade}>Confirm trade & open wallet</button><button className="secondary" onClick={() => setPrepared(null)}>Cancel</button></div>}
+        {tradeResult && <div className="preview success"><b>Trade confirmed</b><p>Transaction: {tradeResult.hash}</p><p>Actual received: {String(tradeResult.amountReceived)} raw units</p><p>Receipt block: {String(tradeResult.receipt.blockNumber)}</p></div>}
+      </section>}
+
+      {tab === 'Graduate' && <section className="section narrow"><label>03 / GRADUATION</label><h2>Graduate a completed curve</h2><p>Graduation is a separate transaction after the curve reaches ReadyToMigrate. The app checks the current state and simulates migration before requesting a signature.</p><label>Bonding curve address<input value={migrationCurve} onChange={e => setMigrationCurve(e.target.value)} placeholder="0x…"/></label><button className="primary" disabled={busy || !account || wrongNetwork} onClick={previewMigration}>{busy ? 'Checking…' : 'Preview migration'}</button>
+        {migrationPlan && <div className="preview"><div className="preview-head"><b>Migration plan</b><span className="good">SIMULATION PASSED</span></div><p>Curve: {migrationPlan.curve}</p><p>State: ReadyToMigrate · Snapshot block: {String(migrationPlan.blockNumber)}</p><p>Estimated gas: {String(migrationPlan.gas)}</p><pre>{stringify(migrationPlan.transaction)}</pre><button className="primary" onClick={confirmMigration} disabled={busy}>Confirm migration & open wallet</button><button className="secondary" onClick={() => setMigrationPlan(null)}>Cancel</button></div>}
+        {migrationResult && <div className="preview success"><b>Graduation confirmed</b><p>Canonical pool: {migrationResult.canonicalPool}</p><p>Transaction: {migrationResult.hash}</p></div>}
+      </section>}
+
+      {tab === 'How it works' && <section className="section"><label>THE LAUNCH LIFECYCLE</label><h2>From idea to market</h2><div className="steps">{[['01','Select a Config','Choose an enabled immutable Config and inspect its economics, recipients and fee rules.'],['02','Create a token','Preview factory, Config, native creation fee and gas. The Creator signs from their own wallet.'],['03','Trade the bonding curve','Get a snapshot quote, inspect the fee and exact approval, then confirm the SDK-prepared trade.'],['04','Graduate to liquidity','When the curve is ReadyToMigrate, preview and submit the separate migration transaction. Verify the canonical pool.']].map(s => <article key={s[0]}><label>{s[0]}</label><div><h3>{s[1]}</h3><p>{s[2]}</p></div></article>)}</div><div className="notice">Testnet software only. SDK 0.4.4 is pinned exactly. Never share a seed phrase or private key; signing happens in your connected wallet.</div></section>}
+    </main>
+    <div className="toast">{notice}</div>
+    <footer className="bottom">GIWA PUMP <span>GIWA Sepolia · Chain 91342</span><span>Community-built interface · Testnet only</span></footer>
+  </div>;
+}
