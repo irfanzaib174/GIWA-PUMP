@@ -222,7 +222,7 @@ export default function App() {
             chainName: 'GIWA Sepolia',
             nativeCurrency: deployment.chain.nativeCurrency,
             rpcUrls: [RPC],
-            blockExplorerUrls: ['https://sepolia.giwa.io'],
+            blockExplorerUrls: ['https://sepolia-explorer.giwa.io'],
           }],
         });
       }
@@ -527,7 +527,7 @@ export default function App() {
     <header>
       <a className="brand"><b>G</b><span>GIWA<span>PUMP</span><small>POWERED BY AMMORA · SDK 0.4.4</small></span></a>
       <nav aria-label="Main navigation">{['Explore', 'Launch token', 'Trade', 'Graduate', 'How it works'].map(t => <button type="button" key={t} aria-current={tab === t ? 'page' : undefined} className={tab === t ? 'selected' : ''} onClick={() => navigateTo(t)}>{t}</button>)}</nav>
-      <div className="wallets">{wrongNetwork && <button className="switch" onClick={switchNetwork}>Switch network</button>}{account ? <button className="wallet" onClick={disconnect}>● {short(account)} · Disconnect</button> : <button className="wallet" onClick={openWalletPicker}>Connect wallet ↗</button>}</div>
+      <div className="wallets"><button className="switch" type="button" onClick={() => { if (!account || !activeProvider) { setNotice('Connect Rabby or MetaMask, then tap GIWA Sepolia to add or switch the network.'); openWalletPicker(); } else if (chainId === 91342) { setNotice('Already connected to GIWA Sepolia · Chain ID 91342.'); } else { switchNetwork(); } }}>{chainId === 91342 ? '● GIWA Sepolia ✓' : '＋ Add / Switch GIWA Sepolia'}</button>{account ? <button className="wallet" onClick={disconnect}>● {short(account)} · Disconnect</button> : <button className="wallet" onClick={openWalletPicker}>Connect wallet ↗</button>}</div>
     </header>
     {showWalletPicker && <div className="wallet-modal-backdrop" onClick={() => setShowWalletPicker(false)}><div className="wallet-modal" onClick={e => e.stopPropagation()}><button className="wallet-modal-close" onClick={() => setShowWalletPicker(false)}>×</button><label>CONNECT TO GIWA PUMP</label><h2>Choose a wallet</h2><p>Select the wallet you want to connect to GIWA Sepolia.</p>{walletChoices.length ? walletChoices.map((choice, i) => <button className="wallet-option" key={`${choice.name}-${i}`} onClick={() => connect(choice.provider)}>{choice.icon ? <img src={choice.icon} alt=""/> : <span className="wallet-option-mark">{choice.name === 'Rabby' ? 'R' : choice.name === 'MetaMask' ? 'M' : 'W'}</span>}<span>{choice.name}<small>Connect wallet</small></span><b>↗</b></button>) : <div className="wallet-empty">No browser wallet detected. Install MetaMask or Rabby, then refresh this page.</div>}<button className="wallet-modal-cancel" onClick={() => setShowWalletPicker(false)}>Cancel</button></div></div>}
     <main id="tab-content">
@@ -583,6 +583,7 @@ export default function App() {
       </section>}
       {tab === 'How it works' && <section className="section"><label>THE LAUNCH LIFECYCLE</label><h2>From idea to market</h2><div className="steps">{[['01','Select a Config','Choose an enabled immutable Config and inspect its economics, recipients and fee rules.'],['02','Create a token','Preview factory, Config, native creation fee and gas. The Creator signs from their own wallet.'],['03','Trade the bonding curve','Get a snapshot quote, inspect the fee and exact approval, then confirm the SDK-prepared trade.'],['04','Graduate to liquidity','When the curve is ReadyToMigrate, preview and submit the separate migration transaction. Verify the canonical pool.']].map(s => <article key={s[0]}><label>{s[0]}</label><div><h3>{s[1]}</h3><p>{s[2]}</p></div></article>)}</div><div className="notice">Testnet software only. SDK 0.4.4 is pinned exactly. Never share a seed phrase or private key; signing happens in your connected wallet.</div></section>}
     </main>
+    {tab === 'Launch token' && <div className="launch-sticky"><span>{configEntry ? 'Config verified · Ready to preview' : 'Complete Config setup, then launch your token'}</span><button type="button" className="primary" disabled={busy} onClick={() => { if (!account) { setNotice('Connect your wallet first.'); openWalletPicker(); } else if (wrongNetwork) { setNotice('Switch to GIWA Sepolia first.'); switchNetwork(); } else if (!configEntry) { setNotice('Complete Config setup and load your Registered Config ID first.'); document.getElementById('config-setup')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { previewLaunch(); } }}>{busy ? 'Preparing…' : configEntry ? 'Launch Token ↗' : 'Continue Config Setup ↓'}</button></div>}
     <div className="toast">{notice}</div>
     <footer className="bottom">GIWA PUMP <span>GIWA Sepolia · Chain 91342</span><span>Community-built interface · Testnet only</span></footer>
   </div>;
