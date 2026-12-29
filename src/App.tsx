@@ -128,40 +128,47 @@ export default function App() {
   const walletClient = useMemo(() => account && activeProvider
     ? createWalletClient({ chain, account, transport: custom(activeProvider) }) : null, [account, chainId, activeProvider]);
 
-  useEffect(() => {
-    const found: WalletChoice[] = [];
-    const add = (choice: WalletChoice) => {
-      if (!choice.provider) return;
-      const identity = (choice.rdns || choice.name).trim().toLowerCase();
-      if (found.some(x => (x.rdns || x.name).trim().toLowerCase() === identity)) return;
-      found.push(choice);
-      setWalletChoices([...found]);
+  const identifyWallet = (provider: any, info?: any): WalletChoice => {
+    const rdns = String(info?.rdns || '').toLowerCase();
+    const rawName = String(info?.name || '');
+    const isRabby = rdns.includes('rabby') || provider?.isRabby === true;
+    const isMetaMask = !isRabby && (rdns.includes('metamask') || provider?.isMetaMask === true);
+    return {
+      name: isRabby ? 'Rabby' : isMetaMask ? 'MetaMask' : (rawName || 'Browser wallet'),
+      provider,
+      icon: info?.icon,
+      rdns: isRabby ? 'com.rabby' : isMetaMask ? 'io.metamask' : (rdns || undefined),
     };
+  };
+
+  function addWalletChoice(choice: WalletChoice) {
+    if (!choice.provider) return;
+    setWalletChoices(previous => {
+      const identity = (choice.rdns || choice.name).trim().toLowerCase();
+      if (previous.some(x => x.provider === choice.provider
+        || (x.rdns || x.name).trim().toLowerCase() === identity)) return previous;
+      return [...previous, choice];
+    });
+  }
+
+  useEffect(() => {
     const onAnnounce = (event: any) => {
       const detail = event?.detail;
-      if (detail?.provider) add({ name: detail.info?.name || 'Browser wallet', provider: detail.provider, icon: detail.info?.icon, rdns: detail.info?.rdns });
+      if (detail?.provider) addWalletChoice(identifyWallet(detail.provider, detail.info));
     };
     window.addEventListener('eip6963:announceProvider', onAnnounce as EventListener);
     window.dispatchEvent(new Event('eip6963:requestProvider'));
+
     const injected = window.ethereum?.providers ?? (window.ethereum ? [window.ethereum] : []);
-    injected.forEach((provider: any) => add({
-      name: provider.isRabby ? 'Rabby' : provider.isMetaMask ? 'MetaMask' : 'Injected wallet',
-      provider,
-    }));
+    injected.forEach((provider: any) => addWalletChoice(identifyWallet(provider)));
     return () => window.removeEventListener('eip6963:announceProvider', onAnnounce as EventListener);
   }, []);
 
   function openWalletPicker() {
+    setShowWalletPicker(true);
     window.dispatchEvent(new Event('eip6963:requestProvider'));
     const injected = window.ethereum?.providers ?? (window.ethereum ? [window.ethereum] : []);
-    const choices = [...walletChoices];
-    injected.forEach((provider: any) => {
-      const choice = { name: provider.isRabby ? 'Rabby' : provider.isMetaMask ? 'MetaMask' : 'Injected wallet', provider };
-      const identity = choice.name.toLowerCase();
-      if (!choices.some(x => (x.rdns || x.name).trim().toLowerCase() === identity)) choices.push(choice);
-    });
-    setWalletChoices(choices);
-    setShowWalletPicker(true);
+    injected.forEach((provider: any) => addWalletChoice(identifyWallet(provider)));
   }
 
   async function connect(provider: any) {
