@@ -8,6 +8,9 @@ import {
   ammoraLaunchFactoryV4Abi,
   ammoraLaunchPoolV4Abi,
   buildCreateAmmoraV4Launch,
+  buildCreateAmmoraV4Config,
+  getAmmoraV4NextConfigId,
+  parseAmmoraV4ConfigCreatedReceipt,
   getAmmoraV4ConfigAtBlock,
   parseAmmoraV4LaunchCreatedReceipt,
   parseAmmoraV4MigratedReceipt,
@@ -20,6 +23,7 @@ import {
   erc20Abi, formatUnits, http, parseUnits, zeroAddress,
   type Address,
 } from 'viem';
+import { deriveConfigFromTemplate } from './config-from-template';
 import './style.css';
 
 declare global { interface Window { ethereum?: any } }
@@ -112,6 +116,13 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [configId, setConfigId] = useState('');
   const [configEntry, setConfigEntry] = useState<any>(null);
+  const [templateId, setTemplateId] = useState('');
+  const [saleSupply, setSaleSupply] = useState('');
+  const [quoteThreshold, setQuoteThreshold] = useState('');
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [templateEntry, setTemplateEntry] = useState<any>(null);
+  const [configPlan, setConfigPlan] = useState<any>(null);
+  const [configResult, setConfigResult] = useState<any>(null);
   const [tokenName, setTokenName] = useState('');
   const [tokenSymbol, setTokenSymbol] = useState('');
   const [tokenImagePreview, setTokenImagePreview] = useState('');
@@ -275,11 +286,92 @@ export default function App() {
   const filtered = useMemo(() => launches.filter((x: any) =>
     `${x.name ?? ''} ${x.symbol ?? ''} ${x.token ?? x.address ?? ''}`.toLowerCase().includes(search.toLowerCase())), [launches, search]);
 
+  async function refreshTemplates() {
+    if (!account || chainId !== 91342) throw new Error('Connect your wallet and switch to GIWA Sepolia first.');
+    setBusy(true);
+    try {
+      const block = await publicClient.getBlock({ blockTag: 'latest' });
+      await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
+      const nextId = await getAmmoraV4NextConfigId(publicClient as any, launchContracts.configRegistry, block.number);
+      const upper = nextId > 17n ? 17n : nextId;
+      const rows: any[] = [];
+      for (let id = 1n; id < upper; id++) {
+        const entry = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, id, block.number);
+        if (entry.enabled) rows.push({ id: id.toString(), migrationMode: String(entry.config.migrationMode), tokenDecimals: entry.config.tokenDecimals, quoteToken: entry.config.quoteToken, quoteThreshold: String(entry.config.migrationQuoteThreshold), owner: entry.identity.owner });
+      }
+      setTemplates(rows);
+      setNotice(rows.length ? `Found ${rows.length} enabled Config template(s) at block ${block.number}. Inspect the economics before choosing one.` : 'No enabled Config templates found on this deployment.');
+    } catch (e) { setNotice(showError(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function inspectTemplate() {
+    if (!account || chainId !== 91342) throw new Error('Connect your wallet and switch to GIWA Sepolia first.');
+    if (!/^\\d+$/.test(templateId) || BigInt(templateId) <= 0n) throw new Error('Enter a positive Template Config ID.');
+    setBusy(true); setTemplateEntry(null); setConfigPlan(null);
+    try {
+      const block = await publicClient.getBlock({ blockTag: 'latest' });
+      await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
+      const entry = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, BigInt(templateId), block.number);
+      if (!entry.enabled) throw new Error('This template Config is disabled.');
+      const quoteDecimals = await publicClient.readContract({ address: entry.config.quoteToken, abi: erc20Abi, functionName: 'decimals', blockNumber: block.number });
+      setTemplateEntry({ ...entry, snapshotBlock: block.number, quoteDecimals });
+      setNotice(`Template #${templateId} inspected. Review its inherited fees, recipients and graduation rules before creating your own Config.`);
+    } catch (e) { setNotice(showError(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function previewConfigRegistration() {
+    setBusy(true); setConfigPlan(null); setConfigResult(null);
+    try {
+      if (!account || !walletClient) throw new Error('Connect the Config owner wallet.');
+      if (chainId !== 91342) throw new Error('Switch to GIWA Sepolia.');
+      if (!templateEntry) throw new Error('Inspect an enabled template Config first.');
+      if (!/^\\d+(\\.\\d+)?$/.test(saleSupply) || !/^\\d+(\\.\\d+)?$/.test(quoteThreshold)) throw new Error('Enter positive sale supply and quote threshold amounts.');
+      const block = await publicClient.getBlock({ blockTag: 'latest' });
+      await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
+      const latestTemplate = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, BigInt(templateId), block.number);
+      if (!latestTemplate.enabled || latestTemplate.configHash !== templateEntry.configHash) throw new Error('Template changed or is disabled. Inspect it again.');
+      const saleRaw = parseUnits(saleSupply, Number(latestTemplate.config.tokenDecimals));
+      const quoteRaw = parseUnits(quoteThreshold, Number(templateEntry.quoteDecimals));
+      const { config, curve } = deriveConfigFromTemplate(latestTemplate, saleRaw, quoteRaw);
+      const tx = buildCreateAmmoraV4Config(config, curve, account);
+      const request = { account, to: launchContracts.configRegistry, data: tx.data };
+      await publicClient.call({ account, to: launchContracts.configRegistry, data: tx.data, blockNumber: block.number });
+      const gas = await publicClient.estimateGas({ account, to: launchContracts.configRegistry, data: tx.data });
+      setConfigPlan({ request, blockNumber: block.number, templateId, saleRaw, quoteRaw, config, curve, gas, configHash: latestTemplate.configHash });
+      setNotice('New Config registration simulated. Review inherited fees, recipient and graduation economics, then confirm in your wallet.');
+    } catch (e) { setNotice(showError(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function confirmConfigRegistration() {
+    if (!configPlan || !walletClient || !account) return;
+    setBusy(true);
+    try {
+      const hash = await walletClient.sendTransaction(configPlan.request);
+      setNotice(`Config registration submitted: ${hash}. Waiting for confirmation…`);
+      const receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 2 });
+      if (receipt.status !== 'success') throw new Error('Config registration transaction reverted.');
+      const created = parseAmmoraV4ConfigCreatedReceipt(receipt as any, launchContracts.configRegistry);
+      const confirmed = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, created.configId, receipt.blockNumber);
+      if (confirmed.configHash !== created.configHash || confirmed.identity.owner.toLowerCase() !== created.owner.toLowerCase() || confirmed.identity.feeClaimer.toLowerCase() !== created.feeClaimer.toLowerCase()) {
+        throw new Error('Created Config receipt does not match the canonical registry record.');
+      }
+      setConfigId(created.configId.toString());
+      setConfigEntry({ ...confirmed, snapshotBlock: receipt.blockNumber });
+      setConfigResult({ hash, ...created });
+      setConfigPlan(null);
+      setTokenDecimals(String(confirmed.config.tokenDecimals));
+      setNotice(`Config #${created.configId} registered and verified. You can now prepare your token launch.`);
+    } catch (e) { setNotice(showError(e)); }
+    finally { setBusy(false); }
+  }
+
   async function loadConfig() {
     if (!account) throw new Error('Connect the Config owner or Creator wallet first.');
     if (chainId !== 91342) throw new Error('Switch to GIWA Sepolia first.');
     if (!/^\d+$/.test(configId) || BigInt(configId) <= 0n) throw new Error('Enter a valid registered Config ID.');
-    if (BigInt(configId) === 6n) throw new Error('Config #6 is blocked by Ammora launchpad guidance. Choose a separately reviewed Config; do not substitute another ID without checking its economics and graduation reserves.');
     const block = await publicClient.getBlock({ blockTag: 'latest' });
     await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
     const entry = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, BigInt(configId), block.number);
@@ -295,7 +387,6 @@ export default function App() {
       if (!account || !walletClient) throw new Error('Connect your Creator wallet.');
       if (chainId !== 91342) throw new Error('Switch to GIWA Sepolia.');
       if (!configEntry) throw new Error('Load and verify a registered Config first.');
-      if (BigInt(configId) === 6n) throw new Error('Config #6 is blocked by Ammora launchpad guidance. Select a separately reviewed Config.');
       if (!tokenName.trim() || !/^[A-Za-z0-9]{2,10}$/.test(tokenSymbol.trim())) throw new Error('Enter a token name and a 2–10 character symbol.');
       const decimals = Number(tokenDecimals);
       if (decimals !== configEntry.config.tokenDecimals || decimals < 6 || decimals > 9) throw new Error('Token decimals must match the immutable Config (6–9).');
@@ -455,6 +546,21 @@ export default function App() {
         </div>
       </section>}
       {tab === 'Launch token' && <section className="section narrow"><label>01 / TOKEN CREATOR STUDIO</label><h2>Create a token launch</h2><p>Choose an enabled immutable Config. Its registered economics, quote asset, fee recipients and graduation rules remain attached to the launch.</p>
+        <div className="preview config-builder">
+          <div className="preview-head"><b>First-time setup · Create your Config</b><span className="good">GIWA SEPOLIA</span></div>
+          <p>A Config is the reusable on-chain launch policy. Inspect an enabled template, choose your sale supply and graduation quote threshold, then simulate registration. The connected wallet signs only after you confirm.</p>
+          <button type="button" className="secondary" disabled={busy || !account || wrongNetwork} onClick={refreshTemplates}>{busy ? 'Checking…' : 'Find available Config templates'}</button>
+          {templates.length > 0 && <div className="template-list">{templates.map(t => <button type="button" key={t.id} className={templateId === t.id ? 'active' : ''} onClick={() => { setTemplateId(t.id); setTemplateEntry(null); setConfigPlan(null); }}>Config #{t.id} · {t.migrationMode === '0' ? 'Concentrated' : 'Other mode'} · {t.tokenDecimals} decimals</button>)}</div>}
+          <div className="form-grid">
+            <label>Template Config ID<input value={templateId} onChange={e => { setTemplateId(e.target.value); setTemplateEntry(null); setConfigPlan(null); }} placeholder="Select above or enter an ID"/></label>
+            <button type="button" className="secondary align-end" disabled={busy || !account || wrongNetwork} onClick={() => inspectTemplate().catch(e => setNotice(showError(e)))}>Inspect template</button>
+            <label>Bonding-curve sale supply<input value={saleSupply} onChange={e => setSaleSupply(e.target.value)} placeholder="e.g. 500000"/></label>
+            <label>Graduation quote threshold<input value={quoteThreshold} onChange={e => setQuoteThreshold(e.target.value)} placeholder="e.g. 1"/></label>
+          </div>
+          {templateEntry && <><p><b>Template #{templateId} inspected</b> · Snapshot block {String(templateEntry.snapshotBlock)} · Quote token {short(templateEntry.config.quoteToken)} · Quote decimals {templateEntry.quoteDecimals}</p><p>Migration mode: {String(templateEntry.config.migrationMode)} · Existing owner: {short(templateEntry.identity.owner)} · Fee recipient: {short(templateEntry.config.partnerRecipient)}</p><button className="text-button" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} inherited Config policy</button>{expanded && <pre>{stringify(templateEntry.config)}</pre>}<button type="button" className="primary" disabled={busy || !account || wrongNetwork} onClick={previewConfigRegistration}>{busy ? 'Preparing…' : 'Preview Config registration'}</button></>}
+          {configPlan && <div className="preview"><div className="preview-head"><b>Config registration review</b><span className="good">SIMULATION PASSED</span></div><p>Template: #{configPlan.templateId} · Sale supply raw: {String(configPlan.saleRaw)} · Quote threshold raw: {String(configPlan.quoteRaw)}</p><p>New total supply raw: {String(configPlan.config.totalSupply)} · Migration base threshold raw: {String(configPlan.config.migrationBaseThreshold)}</p><p>Fee recipient: {configPlan.config.partnerRecipient} · Estimated gas: {String(configPlan.gas)}</p><p>Owner fee preference 1.5% is not forced; this new Config inherits the template's actual immutable fee policy.</p><button className="primary" disabled={busy} onClick={confirmConfigRegistration}>Confirm Config registration</button><button className="secondary" onClick={() => setConfigPlan(null)}>Cancel</button></div>}
+          {configResult && <div className="preview success"><b>Config #{configResult.configId} registered and verified</b><p>Hash: {configResult.configHash}</p><p>Transaction: {configResult.hash}</p></div>}
+        </div>
         <div className="form-grid"><label>Registered Config ID<input value={configId} onChange={e => { setConfigId(e.target.value); setConfigEntry(null); setLaunchPlan(null); }} placeholder="e.g. 1"/></label><button className="secondary align-end" disabled={busy || !account || wrongNetwork} onClick={() => loadConfig().catch(e => setNotice(showError(e)))}>Load & verify Config</button></div>
         {configEntry && <div className="preview"><div className="preview-head"><b>Config #{configId} verified</b><span className="good">ENABLED</span></div><p>Snapshot block: {String(configEntry.snapshotBlock)} · Config hash: {short(configEntry.configHash)}</p><p>Token decimals: {configEntry.config.tokenDecimals} · Pool creation fee: {String(configEntry.config.poolCreationFee)} wei</p><button className="text-button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} Config data</button>{expanded && <pre>{stringify(configEntry.config)}</pre>}</div>}
         <div className="form-grid"><label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label><label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label><label>Token decimals<input value={tokenDecimals} readOnly/></label></div><div className="logo-upload"><label>Token logo (PNG, JPG, WEBP or SVG · max 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={e => handleTokenImage(e.target.files?.[0])}/></label>{tokenImagePreview && <div className="logo-preview"><img src={tokenImagePreview} alt="Selected token logo preview"/><span>{tokenImageName}</span></div>}<p>Metadata is generated automatically when you preview the launch; no URL is required. Logo selection is currently a local preview and is not permanently hosted, so it may not appear for other visitors after launch.</p></div>
