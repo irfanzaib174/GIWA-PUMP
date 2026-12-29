@@ -114,7 +114,6 @@ export default function App() {
   const [configEntry, setConfigEntry] = useState<any>(null);
   const [tokenName, setTokenName] = useState('');
   const [tokenSymbol, setTokenSymbol] = useState('');
-  const [metadataUri, setMetadataUri] = useState('');
   const [tokenImagePreview, setTokenImagePreview] = useState('');
   const [tokenImageName, setTokenImageName] = useState('');
   const [tokenDecimals, setTokenDecimals] = useState('9');
@@ -230,14 +229,6 @@ export default function App() {
     reader.onerror = () => setNotice('Could not read the selected image.');
     reader.readAsDataURL(file);
   }
-  function downloadMetadataTemplate() {
-    const metadata = { name: tokenName.trim(), symbol: tokenSymbol.trim().toUpperCase(), description: '', image: 'ipfs://REPLACE_WITH_IMAGE_CID' };
-    const blob = new Blob([JSON.stringify(metadata, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url; link.download = (tokenSymbol.trim().toLowerCase() || 'token') + '-metadata.json';
-    link.click(); URL.revokeObjectURL(url);
-  }
   function disconnect() { setAccount(''); setChainId(null); setActiveProvider(null); setPrepared(null); setLaunchPlan(null); setMigrationPlan(null); setNotice('Wallet disconnected from this app.'); }
 
   useEffect(() => {
@@ -306,19 +297,20 @@ export default function App() {
       if (!configEntry) throw new Error('Load and verify a registered Config first.');
       if (BigInt(configId) === 6n) throw new Error('Config #6 is blocked by Ammora launchpad guidance. Select a separately reviewed Config.');
       if (!tokenName.trim() || !/^[A-Za-z0-9]{2,10}$/.test(tokenSymbol.trim())) throw new Error('Enter a token name and a 2–10 character symbol.');
-      if (!metadataUri.trim()) throw new Error('Enter a token metadata URI (IPFS or HTTPS).');
       const decimals = Number(tokenDecimals);
       if (decimals !== configEntry.config.tokenDecimals || decimals < 6 || decimals > 9) throw new Error('Token decimals must match the immutable Config (6–9).');
       const block = await publicClient.getBlock({ blockTag: 'latest' });
       await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
       const entry = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, BigInt(configId), block.number);
       if (!entry.enabled || entry.configHash !== configEntry.configHash) throw new Error('Config changed or is no longer enabled. Reload it before continuing.');
-      const tx: any = buildCreateAmmoraV4Launch({ name: tokenName.trim(), symbol: tokenSymbol.trim().toUpperCase(), metadataURI: metadataUri.trim(), creatorMetadataURI: metadataUri.trim(), tokenDecimals: decimals }, BigInt(configId), entry.config.poolCreationFee);
+      const inlineMetadata = { name: tokenName.trim(), symbol: tokenSymbol.trim().toUpperCase(), description: 'Created on GIWA PUMP · GIWA Sepolia' };
+      const generatedMetadataUri = 'data:application/json;base64,' + btoa(unescape(encodeURIComponent(JSON.stringify(inlineMetadata))));
+      const tx: any = buildCreateAmmoraV4Launch({ name: tokenName.trim(), symbol: tokenSymbol.trim().toUpperCase(), metadataURI: generatedMetadataUri, creatorMetadataURI: generatedMetadataUri, tokenDecimals: decimals }, BigInt(configId), entry.config.poolCreationFee);
       const request = { account, to: launchContracts.factory, ...tx };
       const simulation = await publicClient.call({ account, to: launchContracts.factory, data: tx.data, value: tx.value ?? 0n, blockNumber: block.number });
       const gas = await publicClient.estimateGas({ account, to: launchContracts.factory, data: tx.data, value: tx.value ?? 0n });
       const nativeFee = tx.value ?? 0n;
-      setLaunchPlan({ request, blockNumber: block.number, configHash: entry.configHash, configId, tokenName: tokenName.trim(), tokenSymbol: tokenSymbol.trim().toUpperCase(), metadataUri: metadataUri.trim(), decimals, nativeFee, gas, simulation: simulation.data ?? 'Simulation succeeded' });
+      setLaunchPlan({ request, blockNumber: block.number, configHash: entry.configHash, configId, tokenName: tokenName.trim(), tokenSymbol: tokenSymbol.trim().toUpperCase(), decimals, nativeFee, gas, simulation: simulation.data ?? 'Simulation succeeded' });
       setNotice('Launch transaction simulated. Review the plan, then confirm to open your wallet.');
     } catch (e) { setNotice(showError(e)); }
     finally { setBusy(false); }
@@ -465,7 +457,7 @@ export default function App() {
       {tab === 'Launch token' && <section className="section narrow"><label>01 / TOKEN CREATOR STUDIO</label><h2>Create a token launch</h2><p>Choose an enabled immutable Config. Its registered economics, quote asset, fee recipients and graduation rules remain attached to the launch.</p>
         <div className="form-grid"><label>Registered Config ID<input value={configId} onChange={e => { setConfigId(e.target.value); setConfigEntry(null); setLaunchPlan(null); }} placeholder="e.g. 1"/></label><button className="secondary align-end" disabled={busy || !account || wrongNetwork} onClick={() => loadConfig().catch(e => setNotice(showError(e)))}>Load & verify Config</button></div>
         {configEntry && <div className="preview"><div className="preview-head"><b>Config #{configId} verified</b><span className="good">ENABLED</span></div><p>Snapshot block: {String(configEntry.snapshotBlock)} · Config hash: {short(configEntry.configHash)}</p><p>Token decimals: {configEntry.config.tokenDecimals} · Pool creation fee: {String(configEntry.config.poolCreationFee)} wei</p><button className="text-button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} Config data</button>{expanded && <pre>{stringify(configEntry.config)}</pre>}</div>}
-        <div className="form-grid"><label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label><label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label><label>Metadata URI<input value={metadataUri} onChange={e => setMetadataUri(e.target.value)} placeholder="ipfs://… or https://…"/></label><label>Token decimals<input value={tokenDecimals} readOnly/></label></div><div className="logo-upload"><label>Token logo (PNG, JPG, WEBP or SVG · max 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={e => handleTokenImage(e.target.files?.[0])}/></label>{tokenImagePreview && <div className="logo-preview"><img src={tokenImagePreview} alt="Selected token logo preview"/><span>{tokenImageName}</span></div>}<p>Logo preview only. For an on-chain launch, upload the image and metadata JSON to IPFS or another permanent public host, then paste the final metadata URI above. This app does not upload files to a storage provider yet.</p><button type="button" className="secondary" disabled={!tokenName.trim() || !tokenSymbol.trim()} onClick={downloadMetadataTemplate}>Download metadata JSON template</button></div>
+        <div className="form-grid"><label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label><label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label><label>Token decimals<input value={tokenDecimals} readOnly/></label></div><div className="logo-upload"><label>Token logo (PNG, JPG, WEBP or SVG · max 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={e => handleTokenImage(e.target.files?.[0])}/></label>{tokenImagePreview && <div className="logo-preview"><img src={tokenImagePreview} alt="Selected token logo preview"/><span>{tokenImageName}</span></div>}<p>Metadata is generated automatically when you preview the launch; no URL is required. Logo selection is currently a local preview and is not permanently hosted, so it may not appear for other visitors after launch.</p></div>
         <div className="notice">Fee preference: <b>{PREFERRED_OWNER_FEE_PERCENT}% owner fee</b>. The actual fee split is read from the selected immutable Config. If that Config does not support the preference, this app will not silently rewrite it; select a verified supported Config/preset or ask the operator to choose another.</div>
         <button className="primary" disabled={busy || !configEntry || !account || wrongNetwork} onClick={previewLaunch}>{busy ? 'Preparing…' : 'Preview launch transaction'}</button>
         {launchPlan && <div className="preview"><div className="preview-head"><b>Transaction review</b><span className="good">SIMULATION PASSED</span></div><p><b>{launchPlan.tokenName} (${launchPlan.tokenSymbol})</b> · Config #{launchPlan.configId} · {launchPlan.decimals} decimals</p><p>Factory: {launchContracts.factory}</p><p>Creation fee: {String(launchPlan.nativeFee)} wei · Estimated gas: {String(launchPlan.gas)}</p><p>Snapshot block: {String(launchPlan.blockNumber)}</p><pre>{stringify({to: launchPlan.request.to, value: launchPlan.request.value, data: launchPlan.request.data})}</pre><button className="primary" disabled={busy} onClick={confirmLaunch}>Confirm & open wallet</button><button className="secondary" onClick={() => setLaunchPlan(null)}>Cancel preview</button></div>}
