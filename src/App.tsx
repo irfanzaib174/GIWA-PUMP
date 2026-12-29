@@ -159,7 +159,10 @@ export default function App() {
     window.addEventListener('eip6963:announceProvider', onAnnounce as EventListener);
     window.dispatchEvent(new Event('eip6963:requestProvider'));
 
-    const injected = window.ethereum?.providers ?? (window.ethereum ? [window.ethereum] : []);
+    const injected = [
+      ...(Array.isArray(window.ethereum?.providers) ? window.ethereum.providers : []),
+      ...(window.ethereum ? [window.ethereum] : []),
+    ];
     injected.forEach((provider: any) => addWalletChoice(identifyWallet(provider)));
     return () => window.removeEventListener('eip6963:announceProvider', onAnnounce as EventListener);
   }, []);
@@ -167,7 +170,10 @@ export default function App() {
   function openWalletPicker() {
     setShowWalletPicker(true);
     window.dispatchEvent(new Event('eip6963:requestProvider'));
-    const injected = window.ethereum?.providers ?? (window.ethereum ? [window.ethereum] : []);
+    const injected = [
+      ...(Array.isArray(window.ethereum?.providers) ? window.ethereum.providers : []),
+      ...(window.ethereum ? [window.ethereum] : []),
+    ];
     injected.forEach((provider: any) => addWalletChoice(identifyWallet(provider)));
   }
 
