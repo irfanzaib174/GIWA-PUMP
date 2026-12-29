@@ -20,7 +20,8 @@ npm run preview
 
 ## Included
 
-- Responsive GIWA PUMP interface and live launch discovery via Ammora Data API.
+- Responsive GIWA PUMP interface, live launch discovery and live launchpad leaderboard via Ammora Data API.
+- Token logo selection/preview and downloadable metadata JSON template; permanent image/metadata hosting must be configured separately.
 - Rabby / MetaMask connect, disconnect, account-change handling and GIWA Sepolia chain switching.
 - Reads and verifies an enabled immutable V4 Config at a chain snapshot.
 - Token launch transaction preparation, simulation, gas estimate, explicit confirmation, receipt parsing and Config identity reconciliation.
@@ -50,11 +51,12 @@ Ammora launch Configs are immutable and contain the launch economics, recipients
 
 ## Deployment and important operator checks
 
-- The app intentionally requires an existing enabled Config ID. It does not create a Config or invent fee recipients/economics.
+- The app intentionally requires an existing enabled Config ID. Config registration UI is not included because fee recipients, quote asset, supply, curve economics and graduation policy must be explicitly chosen and reviewed by the operator.
+- Token logo selection is a local preview only. The generated metadata template contains an IPFS image placeholder; upload the image and JSON to a permanent public storage provider before pasting the final metadata URI.
 - Config #6 is blocked in the UI because Ammora's current launchpad guidance explicitly warns against using it for new launches. Do not replace it with another ID by guesswork; inspect the full Config and graduation reserves first.
 - The 1.5% value is a preference only. A launch inherits the selected immutable Config's actual owner/fee policy. This frontend does not mutate Config economics or promise a 1.5% fee if the Config does not support it.
 - Wallet switching also offers to add GIWA Sepolia when the wallet reports that the chain is unknown. Explorer URL is `https://sepolia.giwa.io`.
 
 ## Verification status
 
-The project source and archive are prepared, but a clean dependency install and production build could not be run in this environment because npm registry DNS/network access timed out. Run `npm ci` (after a lockfile is generated/committed by your first successful `npm install`) and `npm run build` locally before connecting a funded test wallet. A successful frontend build is not proof of a successful on-chain launch. Start with read-only Config/deployment checks and use testnet funds only.
+GitHub Actions production build and GitHub Pages deployment passed for commit `b0ac2af` on 2026-12-29. The subsequent logo-preview change is pending its own build/deploy verification. A successful frontend build is not proof of a successful on-chain launch. Start with read-only Config/deployment checks and use testnet funds only.
