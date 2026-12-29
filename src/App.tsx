@@ -22,6 +22,7 @@ import {
 import './style.css';
 
 declare global { interface Window { ethereum?: any } }
+type WalletChoice = { name: string; provider: any; icon?: string; rdns?: string };
 
 const deployment = giwaSepoliaAutoRouteDeployment;
 const launchContracts = deployment.contracts.launch;
@@ -94,6 +95,9 @@ async function planCurveAtBlock(client: any, curve: Address, p: {
 
 export default function App() {
   const [account, setAccount] = useState<Address | ''>('');
+  const [activeProvider, setActiveProvider] = useState<any>(null);
+  const [walletChoices, setWalletChoices] = useState<WalletChoice[]>([]);
+  const [showWalletPicker, setShowWalletPicker] = useState(false);
   const [chainId, setChainId] = useState<number | null>(null);
   const [tab, setTab] = useState('Explore');
   const [launches, setLaunches] = useState<any[]>([]);
@@ -121,27 +125,61 @@ export default function App() {
   const [expanded, setExpanded] = useState(false);
 
   const publicClient = useMemo(() => createPublicClient({ chain, transport: http(RPC, { retryCount: 1 }) }), []);
-  const walletClient = useMemo(() => account && window.ethereum
-    ? createWalletClient({ chain, account, transport: custom(window.ethereum) }) : null, [account, chainId]);
+  const walletClient = useMemo(() => account && activeProvider
+    ? createWalletClient({ chain, account, transport: custom(activeProvider) }) : null, [account, chainId, activeProvider]);
 
-  async function connect() {
+  useEffect(() => {
+    const found: WalletChoice[] = [];
+    const add = (choice: WalletChoice) => {
+      if (!choice.provider || found.some(x => x.provider === choice.provider)) return;
+      found.push(choice);
+      setWalletChoices([...found]);
+    };
+    const onAnnounce = (event: any) => {
+      const detail = event?.detail;
+      if (detail?.provider) add({ name: detail.info?.name || 'Browser wallet', provider: detail.provider, icon: detail.info?.icon, rdns: detail.info?.rdns });
+    };
+    window.addEventListener('eip6963:announceProvider', onAnnounce as EventListener);
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+    const injected = window.ethereum?.providers ?? (window.ethereum ? [window.ethereum] : []);
+    injected.forEach((provider: any) => add({
+      name: provider.isRabby ? 'Rabby' : provider.isMetaMask ? 'MetaMask' : 'Injected wallet',
+      provider,
+    }));
+    return () => window.removeEventListener('eip6963:announceProvider', onAnnounce as EventListener);
+  }, []);
+
+  function openWalletPicker() {
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+    const injected = window.ethereum?.providers ?? (window.ethereum ? [window.ethereum] : []);
+    const choices = [...walletChoices];
+    injected.forEach((provider: any) => {
+      if (!choices.some(x => x.provider === provider)) choices.push({ name: provider.isRabby ? 'Rabby' : provider.isMetaMask ? 'MetaMask' : 'Injected wallet', provider });
+    });
+    setWalletChoices(choices);
+    setShowWalletPicker(true);
+  }
+
+  async function connect(provider: any) {
     try {
-      if (!window.ethereum) throw new Error('Install Rabby or MetaMask first.');
-      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-      const currentChain = await window.ethereum.request({ method: 'eth_chainId' });
+      if (!provider) throw new Error('Wallet provider not found. Install Rabby or MetaMask.');
+      const accounts = await provider.request({ method: 'eth_requestAccounts' });
+      const currentChain = await provider.request({ method: 'eth_chainId' });
+      setActiveProvider(provider);
       setAccount((accounts?.[0] ?? '') as Address | '');
       setChainId(parseInt(currentChain, 16));
+      setShowWalletPicker(false);
       setNotice('Wallet connected.');
     } catch (e) { setNotice(showError(e)); }
   }
   async function switchNetwork() {
     try {
-      if (!window.ethereum) throw new Error('Install Rabby or MetaMask first.');
+      if (!activeProvider) throw new Error('Connect Rabby or MetaMask first.');
       try {
-        await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x164ce' }] });
+        await activeProvider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x164ce' }] });
       } catch (switchError: any) {
         if (switchError?.code !== 4902) throw switchError;
-        await window.ethereum.request({
+        await activeProvider.request({
           method: 'wallet_addEthereumChain',
           params: [{
             chainId: '0x164ce',
@@ -152,20 +190,20 @@ export default function App() {
           }],
         });
       }
-      const c = await window.ethereum.request({ method: 'eth_chainId' });
+      const c = await activeProvider.request({ method: 'eth_chainId' });
       setChainId(parseInt(c, 16));
       setNotice('GIWA Sepolia selected.');
     } catch (e) { setNotice(showError(e)); }
   }
-  function disconnect() { setAccount(''); setChainId(null); setPrepared(null); setLaunchPlan(null); setMigrationPlan(null); setNotice('Wallet disconnected from this app.'); }
+  function disconnect() { setAccount(''); setChainId(null); setActiveProvider(null); setPrepared(null); setLaunchPlan(null); setMigrationPlan(null); setNotice('Wallet disconnected from this app.'); }
 
   useEffect(() => {
     const onAccounts = (a: string[]) => setAccount((a?.[0] ?? '') as Address | '');
     const onChain = (c: string) => setChainId(parseInt(c, 16));
-    window.ethereum?.on?.('accountsChanged', onAccounts);
-    window.ethereum?.on?.('chainChanged', onChain);
-    return () => { window.ethereum?.removeListener?.('accountsChanged', onAccounts); window.ethereum?.removeListener?.('chainChanged', onChain); };
-  }, []);
+    activeProvider?.on?.('accountsChanged', onAccounts);
+    activeProvider?.on?.('chainChanged', onChain);
+    return () => { activeProvider?.removeListener?.('accountsChanged', onAccounts); activeProvider?.removeListener?.('chainChanged', onChain); };
+  }, [activeProvider]);
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -343,8 +381,9 @@ export default function App() {
     <header>
       <a className="brand"><b>G</b><span>GIWA<span>PUMP</span><small>POWERED BY AMMORA · SDK 0.4.4</small></span></a>
       <nav>{['Explore', 'Launch token', 'Trade', 'Graduate', 'How it works'].map(t => <button key={t} className={tab === t ? 'selected' : ''} onClick={() => setTab(t)}>{t}</button>)}</nav>
-      <div className="wallets">{wrongNetwork && <button className="switch" onClick={switchNetwork}>Switch network</button>}{account ? <button className="wallet" onClick={disconnect}>● {short(account)} · Disconnect</button> : <button className="wallet" onClick={connect}>Connect wallet ↗</button>}</div>
+      <div className="wallets">{wrongNetwork && <button className="switch" onClick={switchNetwork}>Switch network</button>}{account ? <button className="wallet" onClick={disconnect}>● {short(account)} · Disconnect</button> : <button className="wallet" onClick={openWalletPicker}>Connect wallet ↗</button>}</div>
     </header>
+    {showWalletPicker && <div className="wallet-modal-backdrop" onClick={() => setShowWalletPicker(false)}><div className="wallet-modal" onClick={e => e.stopPropagation()}><button className="wallet-modal-close" onClick={() => setShowWalletPicker(false)}>×</button><label>CONNECT TO GIWA PUMP</label><h2>Choose a wallet</h2><p>Select the wallet you want to connect to GIWA Sepolia.</p>{walletChoices.length ? walletChoices.map((choice, i) => <button className="wallet-option" key={`${choice.name}-${i}`} onClick={() => connect(choice.provider)}>{choice.icon ? <img src={choice.icon} alt=""/> : <span className="wallet-option-mark">{choice.name === 'Rabby' ? 'R' : choice.name === 'MetaMask' ? 'M' : 'W'}</span>}<span>{choice.name}<small>Connect wallet</small></span><b>↗</b></button>) : <div className="wallet-empty">No browser wallet detected. Install MetaMask or Rabby, then refresh this page.</div>}<button className="wallet-modal-cancel" onClick={() => setShowWalletPicker(false)}>Cancel</button></div></div>}
     <main>
       <section className="hero"><div><label>● GIWA SEPOLIA · TESTNET</label><h1>Ideas become<br/><em>on-chain markets.</em></h1><p>Create community tokens, trade their bonding curves and graduate successful launches into liquidity pools. Every transaction is simulated and shown before your wallet is asked to sign.</p><button className="primary" onClick={() => setTab('Launch token')}>Start a launch ↗</button><button className="secondary" onClick={() => setTab('Explore')}>Explore markets</button><small className="chain">CHAIN ID <b>91342</b> · SDK <b>0.4.4</b> · OWNER FEE PREFERENCE <b>1.5%</b></small></div><div className="art"><div className="coin">G<small>GIWA</small></div><aside>NETWORK<br/><b>GIWA TESTNET</b></aside><aside>MARKET ENGINE<br/><b>AMMORA V4</b></aside></div></section>
       <div className="stats"><div>NETWORK<b>GIWA Sepolia</b></div><div>CHAIN ID<b>91,342</b></div><div>SDK VERSION<b>0.4.4 pinned</b></div><div>INDEXED LAUNCHES<b>{loading ? '…' : launches.length}</b></div></div>
