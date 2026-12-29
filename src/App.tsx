@@ -546,7 +546,8 @@ export default function App() {
         </div>
       </section>}
       {tab === 'Launch token' && <section className="section narrow"><label>01 / TOKEN CREATOR STUDIO</label><h2>Create a token launch</h2><p>Choose an enabled immutable Config. Its registered economics, quote asset, fee recipients and graduation rules remain attached to the launch.</p>
-        <div className="preview config-builder">
+        <div className="launch-top-action"><button type="button" className="primary launch-submit" disabled={busy} onClick={() => { if (!account) { setNotice('Connect your wallet first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); } else if (wrongNetwork) { setNotice('Switch to GIWA Sepolia first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); } else if (!configEntry) { setNotice('First create/register a Config, then Load & verify it below to enable token launch.'); document.getElementById('config-setup')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { previewLaunch(); } }}>{busy ? 'Preparing…' : 'Launch Token ↗'}</button><span>{configEntry ? 'Config verified · Ready to preview' : 'Visible launch button · Config verification required before transaction preview'}</span></div>
+        <div className="preview config-builder" id="config-setup">
           <div className="preview-head"><b>First-time setup · Create your Config</b><span className="good">GIWA SEPOLIA</span></div>
           <p>A Config is the reusable on-chain launch policy. Inspect an enabled template, choose your sale supply and graduation quote threshold, then simulate registration. The connected wallet signs only after you confirm.</p>
           <button type="button" className="secondary" disabled={busy || !account || wrongNetwork} onClick={refreshTemplates}>{busy ? 'Checking…' : 'Find available Config templates'}</button>
