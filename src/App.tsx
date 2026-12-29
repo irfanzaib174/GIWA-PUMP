@@ -131,13 +131,15 @@ export default function App() {
   const identifyWallet = (provider: any, info?: any): WalletChoice => {
     const rdns = String(info?.rdns || '').toLowerCase();
     const rawName = String(info?.name || '');
-    const isRabby = rdns.includes('rabby') || provider?.isRabby === true;
-    const isMetaMask = !isRabby && (rdns.includes('metamask') || provider?.isMetaMask === true);
+    // Prefer EIP-6963 identity: Rabby may expose isMetaMask for compatibility.
+    const isMetaMask = rdns === 'io.metamask' || rdns.includes('metamask');
+    const isRabby = !isMetaMask && (rdns.includes('rabby') || provider?.isRabby === true);
+    const fallbackMetaMask = !isRabby && !isMetaMask && provider?.isMetaMask === true;
     return {
-      name: isRabby ? 'Rabby' : isMetaMask ? 'MetaMask' : (rawName || 'Browser wallet'),
+      name: isRabby ? 'Rabby' : (isMetaMask || fallbackMetaMask) ? 'MetaMask' : (rawName || 'Browser wallet'),
       provider,
       icon: info?.icon,
-      rdns: isRabby ? 'com.rabby' : isMetaMask ? 'io.metamask' : (rdns || undefined),
+      rdns: isRabby ? 'com.rabby' : (isMetaMask || fallbackMetaMask) ? 'io.metamask' : (rdns || undefined),
     };
   };
 
