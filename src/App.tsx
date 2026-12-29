@@ -115,6 +115,8 @@ export default function App() {
   const [tokenName, setTokenName] = useState('');
   const [tokenSymbol, setTokenSymbol] = useState('');
   const [metadataUri, setMetadataUri] = useState('');
+  const [tokenImagePreview, setTokenImagePreview] = useState('');
+  const [tokenImageName, setTokenImageName] = useState('');
   const [tokenDecimals, setTokenDecimals] = useState('9');
   const [launchPlan, setLaunchPlan] = useState<any>(null);
   const [launchResult, setLaunchResult] = useState<any>(null);
@@ -218,6 +220,23 @@ export default function App() {
       setChainId(parseInt(c, 16));
       setNotice('GIWA Sepolia selected.');
     } catch (e) { setNotice(showError(e)); }
+  }
+  function handleTokenImage(file?: File) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setNotice('Choose an image file (PNG, JPG, WEBP or SVG).'); return; }
+    if (file.size > 5 * 1024 * 1024) { setNotice('Token logo must be 5 MB or smaller.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => { setTokenImagePreview(String(reader.result || '')); setTokenImageName(file.name); };
+    reader.onerror = () => setNotice('Could not read the selected image.');
+    reader.readAsDataURL(file);
+  }
+  function downloadMetadataTemplate() {
+    const metadata = { name: tokenName.trim(), symbol: tokenSymbol.trim().toUpperCase(), description: '', image: 'ipfs://REPLACE_WITH_IMAGE_CID' };
+    const blob = new Blob([JSON.stringify(metadata, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = (tokenSymbol.trim().toLowerCase() || 'token') + '-metadata.json';
+    link.click(); URL.revokeObjectURL(url);
   }
   function disconnect() { setAccount(''); setChainId(null); setActiveProvider(null); setPrepared(null); setLaunchPlan(null); setMigrationPlan(null); setNotice('Wallet disconnected from this app.'); }
 
@@ -429,7 +448,7 @@ export default function App() {
 
       {tab === 'Explore' && <section className="section">
         <div className="heading"><div><label>LIVE FROM AMMORA DATA API</label><h2>Explore launches</h2><p>Token launches indexed on GIWA Sepolia.</p></div><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search token or symbol…"/></div>
-        {loading ? <div className="empty">Loading indexed launches…</div> : filtered.length ? <div className="grid">{filtered.map((x, i) => <article key={String(x.token ?? x.address ?? i)}><div className="tokenicon">{String(x.symbol ?? 'G').slice(0, 1)}</div><small className="status">{String(x.status ?? 'INDEXED')}</small><h3>{String(x.name ?? 'Unnamed token')}</h3><label>{String(x.symbol ?? '—')}</label><p>{String(x.token ?? x.address ?? 'Token address unavailable')}</p><footer>GIWA Sepolia <button onClick={() => { setCurve(String(x.curve ?? x.curveAddress ?? '')); setTab('Trade'); }}>Trade ↗</button></footer></article>)}</div> : <div className="empty">No indexed launches found yet.</div>}
+        {loading ? <div className="empty">Loading indexed launches…</div> : filtered.length ? <div className="grid">{filtered.map((x, i) => <article key={String(x.token ?? x.address ?? i)}><div className="tokenicon">{(firstValue(x, ['image','imageUrl','image_url','logo','logoURI','logoUrl']) || x.metadata?.image) ? <img src={String(firstValue(x, ['image','imageUrl','image_url','logo','logoURI','logoUrl']) || x.metadata?.image)} alt={String(x.name ?? 'Token')} /> : String(x.symbol ?? 'G').slice(0, 1)}</div><small className="status">{String(x.status ?? 'INDEXED')}</small><h3>{String(x.name ?? 'Unnamed token')}</h3><label>{String(x.symbol ?? '—')}</label><p>{String(x.token ?? x.address ?? 'Token address unavailable')}</p><footer>GIWA Sepolia <button onClick={() => { setCurve(String(x.curve ?? x.curveAddress ?? '')); setTab('Trade'); }}>Trade ↗</button></footer></article>)}</div> : <div className="empty">No indexed launches found yet.</div>}
         <div className="leaderboard-wrap">
           <div className="heading"><div><label>GIWA SEPOLIA · LIVE INDEXER</label><h2>Launchpad leaderboard</h2><p>Ranked launchpads and their indexed market activity. Values are shown only when the Data API returns them.</p></div><span className="live-pill">● LIVE DATA</span></div>
           {launchpadsLoading ? <div className="empty">Loading launchpad rankings…</div> : launchpads.length ? <>
@@ -441,7 +460,7 @@ export default function App() {
       {tab === 'Launch token' && <section className="section narrow"><label>01 / TOKEN CREATOR STUDIO</label><h2>Create a token launch</h2><p>Choose an enabled immutable Config. Its registered economics, quote asset, fee recipients and graduation rules remain attached to the launch.</p>
         <div className="form-grid"><label>Registered Config ID<input value={configId} onChange={e => { setConfigId(e.target.value); setConfigEntry(null); setLaunchPlan(null); }} placeholder="e.g. 1"/></label><button className="secondary align-end" disabled={busy || !account || wrongNetwork} onClick={() => loadConfig().catch(e => setNotice(showError(e)))}>Load & verify Config</button></div>
         {configEntry && <div className="preview"><div className="preview-head"><b>Config #{configId} verified</b><span className="good">ENABLED</span></div><p>Snapshot block: {String(configEntry.snapshotBlock)} · Config hash: {short(configEntry.configHash)}</p><p>Token decimals: {configEntry.config.tokenDecimals} · Pool creation fee: {String(configEntry.config.poolCreationFee)} wei</p><button className="text-button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} Config data</button>{expanded && <pre>{stringify(configEntry.config)}</pre>}</div>}
-        <div className="form-grid"><label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label><label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label><label>Metadata URI<input value={metadataUri} onChange={e => setMetadataUri(e.target.value)} placeholder="ipfs://… or https://…"/></label><label>Token decimals<input value={tokenDecimals} readOnly/></label></div>
+        <div className="form-grid"><label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label><label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label><label>Metadata URI<input value={metadataUri} onChange={e => setMetadataUri(e.target.value)} placeholder="ipfs://… or https://…"/></label><label>Token decimals<input value={tokenDecimals} readOnly/></label></div><div className="logo-upload"><label>Token logo (PNG, JPG, WEBP or SVG · max 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={e => handleTokenImage(e.target.files?.[0])}/></label>{tokenImagePreview && <div className="logo-preview"><img src={tokenImagePreview} alt="Selected token logo preview"/><span>{tokenImageName}</span></div>}<p>Logo preview only. For an on-chain launch, upload the image and metadata JSON to IPFS or another permanent public host, then paste the final metadata URI above. This app does not upload files to a storage provider yet.</p><button type="button" className="secondary" disabled={!tokenName.trim() || !tokenSymbol.trim()} onClick={downloadMetadataTemplate}>Download metadata JSON template</button></div>
         <div className="notice">Fee preference: <b>{PREFERRED_OWNER_FEE_PERCENT}% owner fee</b>. The actual fee split is read from the selected immutable Config. If that Config does not support the preference, this app will not silently rewrite it; select a verified supported Config/preset or ask the operator to choose another.</div>
         <button className="primary" disabled={busy || !configEntry || !account || wrongNetwork} onClick={previewLaunch}>{busy ? 'Preparing…' : 'Preview launch transaction'}</button>
         {launchPlan && <div className="preview"><div className="preview-head"><b>Transaction review</b><span className="good">SIMULATION PASSED</span></div><p><b>{launchPlan.tokenName} (${launchPlan.tokenSymbol})</b> · Config #{launchPlan.configId} · {launchPlan.decimals} decimals</p><p>Factory: {launchContracts.factory}</p><p>Creation fee: {String(launchPlan.nativeFee)} wei · Estimated gas: {String(launchPlan.gas)}</p><p>Snapshot block: {String(launchPlan.blockNumber)}</p><pre>{stringify({to: launchPlan.request.to, value: launchPlan.request.value, data: launchPlan.request.data})}</pre><button className="primary" disabled={busy} onClick={confirmLaunch}>Confirm & open wallet</button><button className="secondary" onClick={() => setLaunchPlan(null)}>Cancel preview</button></div>}
