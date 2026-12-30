@@ -99,3 +99,35 @@ nav{gap:5px}nav button{color:#aaa398;font-size:11px;letter-spacing:.035em;paddin
 .config-advanced{border-color:#b88b3c44;background:#ffffff05}.config-advanced>summary{color:#e7c574}.config-advanced>summary:after{color:#e7c574}.token-form{border-color:#b88b3c44;background:linear-gradient(145deg,#1b1811,#101115)}.token-form label{color:#e1d2ae}.token-image-preview,.review-token-image{border-color:#c49a4b88;background:#090a0c}.trade-card{border-color:#b88b3c55;background:linear-gradient(145deg,#211b10,#101115)}.trade-token{border-color:#b88b3c44;background:#ffffff05}.trade-amount-label{color:#e1d2ae}.trade-amount-label input{border-color:#b88b3c66;background:#090a0c}.trade-advanced{border-color:#b88b3c33}.trade-advanced summary,.text-button{color:#e5c16d}
 @media(max-width:800px){header{padding:14px 0;margin:0;height:auto}.hero{padding:48px 0 38px}.art{height:300px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.hero h1{font-size:48px}.art:before{width:260px;height:260px}.coin{width:178px;height:178px;font-size:86px}.grid{grid-template-columns:1fr}.stats{margin-bottom:55px}.shell{padding:0 4%}}
+
+/* Explore marketplace layout inspired by the user's reference: centered hero + glowing coin gallery */
+.hero{display:block;min-height:290px;padding:58px 0 34px;text-align:center}
+.hero>div:first-child{max-width:780px;margin:0 auto}
+.hero label{display:inline-block;padding:8px 13px;border:1px solid #d8ad5c44;border-radius:30px;background:#d6a84b0d}
+.hero h1{font-size:clamp(42px,5.5vw,70px);margin:18px 0 12px}
+.hero p{margin:0 auto;max-width:650px}
+.hero .primary{margin-top:20px}
+.hero .chain{margin-top:18px}
+.hero .art{display:none}
+.stats{display:none}
+.section{padding-top:12px}
+.section>.heading:first-child{align-items:center;padding:18px 0 20px;border-top:1px solid #d8ad5c22}
+.section>.heading:first-child>div:first-child{min-width:220px}
+.section>.heading:first-child h2{font-size:24px}
+.explore-controls{flex:1;justify-content:flex-end}
+.explore-controls input{width:min(360px,40vw);height:44px;border-radius:11px}
+.explore-controls .refresh-button{height:44px}
+.grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.grid article{position:relative;min-height:255px;padding:14px;border-radius:15px;overflow:hidden;background:linear-gradient(160deg,#1b1915,#101114 64%);border:1px solid #d4a64a55;box-shadow:0 10px 28px #0007}
+.grid article:after{content:"";position:absolute;left:-10%;right:-10%;top:10px;height:170px;border-radius:50%;border-top:3px solid #f5d58a;box-shadow:0 -7px 22px #d8a84488;pointer-events:none}
+.tokenicon{position:relative;display:grid;place-items:center;width:100%;height:150px;min-height:150px;flex:auto;margin:0 auto 12px;border-radius:50%;border:0;background:radial-gradient(ellipse at 50% 82%,#263b37,#111b1a 55%,#14120e 76%);color:#d7c58c;font-size:68px;font-weight:800;text-shadow:0 2px 20px #e4c46c66;box-shadow:inset 0 0 24px #e7bd5b17,0 0 25px #d7a64a16;z-index:1}
+.tokenicon img{width:100%;height:100%;object-fit:contain;border-radius:50%;padding:14px}
+.grid article .status{position:absolute;top:14px;right:12px;z-index:3;font-size:8px;background:#211c12;border:1px solid #d4a64a44;color:#e6c778}
+.grid h3{position:relative;z-index:2;margin:4px 0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid article>label{position:relative;z-index:2;color:#dfbd70}
+.grid article>p{position:relative;z-index:2;margin:9px 0;font-size:9px}
+.grid article footer{position:relative;z-index:2;padding-top:9px;font-size:9px}
+.leaderboard-wrap{margin-top:48px}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.section>.heading:first-child{align-items:flex-start;flex-direction:column}.explore-controls{width:100%;justify-content:stretch}.explore-controls input{width:100%}.hero{min-height:260px;padding:42px 0 28px}}
+@media(max-width:440px){.grid{grid-template-columns:1fr 1fr;gap:9px}.grid article{padding:10px;min-height:220px}.tokenicon{height:120px;min-height:120px;font-size:54px}.grid article:after{height:140px}.grid h3{font-size:12px}}
