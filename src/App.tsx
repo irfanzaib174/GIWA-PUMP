@@ -123,11 +123,11 @@ export default function App() {
   const [templateEntry, setTemplateEntry] = useState<any>(null);
   const [configPlan, setConfigPlan] = useState<any>(null);
   const [configResult, setConfigResult] = useState<any>(null);
-  const [tokenName, setTokenName] = useState('GIWA PUMP');
-  const [tokenSymbol, setTokenSymbol] = useState('GIPUMP');
+  const [tokenName, setTokenName] = useState('');
+  const [tokenSymbol, setTokenSymbol] = useState('');
   const [tokenImagePreview, setTokenImagePreview] = useState('https://irfanzaib174.github.io/GIWA-PUMP/giwa-pump-logo.svg');
   const [tokenImageName, setTokenImageName] = useState('GIWA PUMP Gold Rocket Logo');
-  const [tokenDescription, setTokenDescription] = useState('A community token launched on GIWA Sepolia with GIWA PUMP.');
+  const [tokenDescription, setTokenDescription] = useState('');
   const [tokenDecimals, setTokenDecimals] = useState('9');
   const [launchPlan, setLaunchPlan] = useState<any>(null);
   const [launchResult, setLaunchResult] = useState<any>(null);
