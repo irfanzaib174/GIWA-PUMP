@@ -525,6 +525,50 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  useEffect(() => {
+    let cancelled = false;
+    async function findLaunchConfig() {
+      if (!account || chainId !== 91342) {
+        setConfigEntry(null);
+        setConfigId('');
+        return;
+      }
+      setBusy(true);
+      setNotice('Checking enabled GIWA Sepolia launch configurations…');
+      try {
+        const block = await publicClient.getBlock({ blockTag: 'latest' });
+        await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
+        const nextId = await getAmmoraV4NextConfigId(publicClient as any, launchContracts.configRegistry, block.number);
+        let found: any = null;
+        let foundId = '';
+        for (let id = nextId - 1n; id > 0n; id--) {
+          const entry = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, id, block.number);
+          if (entry.enabled) { found = entry; foundId = id.toString(); break; }
+        }
+        if (cancelled) return;
+        if (!found) {
+          setConfigEntry(null);
+          setConfigId('');
+          setNotice('No enabled launch Config was found on GIWA Sepolia. An operator must register one before launches can work.');
+          return;
+        }
+        setConfigId(foundId);
+        setConfigEntry({ ...found, snapshotBlock: block.number });
+        setTokenDecimals(String(found.config.tokenDecimals));
+        setNotice(`Launch Config #${foundId} verified automatically. You can create a token.`);
+      } catch (e) {
+        if (!cancelled) {
+          setConfigEntry(null);
+          setNotice(`Could not verify a launch Config: ${showError(e)}`);
+        }
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    }
+    findLaunchConfig();
+    return () => { cancelled = true; };
+  }, [account, chainId, publicClient]);
+
   const wrongNetwork = !!account && chainId !== 91342;
   return <div className="shell">
     <header>
@@ -564,34 +608,10 @@ export default function App() {
           <label className="description-field">Description <small>optional</small><textarea value={tokenDescription} onChange={e => setTokenDescription(e.target.value)} placeholder="What is it, and why hold it?" maxLength={500}/></label>
         </div>
         <div className="launch-action">
-          <button type="button" className="primary launch-submit" disabled={busy} onClick={() => { if (!account) { setNotice('Connect your wallet first.'); openWalletPicker(); } else if (wrongNetwork) { setNotice('Switch to GIWA Sepolia first.'); switchNetwork(); } else if (!configEntry) { setNotice('Complete the required first-time Config setup, then load and verify its ID.'); const setup = document.getElementById('config-setup') as HTMLDetailsElement | null; if (setup) setup.open = true; setup?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { previewLaunch(); } }}>{busy ? 'Preparing…' : 'Launch Token ↗'}</button>
-          <p>{!account ? 'Connect your wallet to continue.' : wrongNetwork ? 'Switch to GIWA Sepolia to continue.' : configEntry ? 'Your verified Config is ready. Review the transaction before signing.' : ''}</p>
-        </div>
-        <details className="config-advanced" id="config-setup">
-          
-          <div className="preview config-builder">
-            <div className="preview-head"><b>Create or select your Config</b><span className="good">GIWA SEPOLIA</span></div>
-            <p>This is a one-time on-chain launch policy setup. You do not need to fill it for every token. After registering a Config once, reuse its ID for future launches.</p>
-            <button type="button" className="secondary" disabled={busy || !account || wrongNetwork} onClick={refreshTemplates}>{busy ? 'Checking…' : 'Find available Config templates'}</button>
-            {templates.length > 0 && <div className="template-list">{templates.map(t => <button type="button" key={t.id} className={templateId === t.id ? 'active' : ''} onClick={() => { setTemplateId(t.id); setTemplateEntry(null); setConfigPlan(null); }}>Config #{t.id} · {t.migrationMode === '0' ? 'Concentrated' : 'Other mode'} · {t.tokenDecimals} decimals</button>)}</div>}
-            <div className="form-grid">
-              <label>Template Config ID<input value={templateId} onChange={e => { setTemplateId(e.target.value); setTemplateEntry(null); setConfigPlan(null); }} placeholder="Select above or enter an ID"/></label>
-              <button type="button" className="secondary align-end" disabled={busy || !account || wrongNetwork} onClick={() => inspectTemplate().catch(e => setNotice(showError(e)))}>Inspect template</button>
-              <label>Bonding-curve sale supply<input value={saleSupply} onChange={e => setSaleSupply(e.target.value)} placeholder="e.g. 500000"/></label>
-              <label>Graduation quote threshold<input value={quoteThreshold} onChange={e => setQuoteThreshold(e.target.value)} placeholder="e.g. 1"/></label>
-            </div>
-            {templateEntry && <><p><b>Template #{templateId} inspected</b> · Snapshot block {String(templateEntry.snapshotBlock)} · Quote token {short(templateEntry.config.quoteToken)} · Quote decimals {templateEntry.quoteDecimals}</p><p>Migration mode: {String(templateEntry.config.migrationMode)} · Existing owner: {short(templateEntry.identity.owner)} · Fee recipient: {short(templateEntry.config.partnerRecipient)}</p><button className="text-button" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} inherited Config policy</button>{expanded && <pre>{stringify(templateEntry.config)}</pre>}<button type="button" className="primary" disabled={busy || !account || wrongNetwork} onClick={previewConfigRegistration}>{busy ? 'Preparing…' : 'Preview Config registration'}</button></>}
-            {configPlan && <div className="preview"><div className="preview-head"><b>Config registration review</b><span className="good">SIMULATION PASSED</span></div><p>Template: #{configPlan.templateId} · Sale supply raw: {String(configPlan.saleRaw)} · Quote threshold raw: {String(configPlan.quoteRaw)}</p><p>New total supply raw: {String(configPlan.config.totalSupply)} · Migration base threshold raw: {String(configPlan.config.migrationBaseThreshold)}</p><p>Fee recipient: {configPlan.config.partnerRecipient} · Estimated gas: {String(configPlan.gas)}</p><p>Owner fee preference 1.5% is not forced; this Config inherits the template's actual immutable fee policy.</p><button className="primary" disabled={busy} onClick={confirmConfigRegistration}>Confirm Config registration</button><button className="secondary" onClick={() => setConfigPlan(null)}>Cancel</button></div>}
-            {configResult && <div className="preview success"><b>Config #{configResult.configId} registered and verified</b><p>Hash: {configResult.configHash}</p><p>Transaction: {configResult.hash}</p></div>}
-          </div>
-          <div className="form-grid"><label>Registered Config ID<input value={configId} onChange={e => { setConfigId(e.target.value); setConfigEntry(null); setLaunchPlan(null); }} placeholder="e.g. 1"/></label><button className="secondary align-end" disabled={busy} onClick={() => { setBusy(true); loadConfig().catch(e => setNotice(showError(e))).finally(() => setBusy(false)); }}>{busy ? "Verifying…" : "Load & verify Config"}</button></div>
-          {configEntry && <div className="preview"><div className="preview-head"><b>Config #{configId} verified</b><span className="good">ENABLED</span></div><p>Snapshot block: {String(configEntry.snapshotBlock)} · Config hash: {short(configEntry.configHash)}</p><p>Token decimals: {configEntry.config.tokenDecimals} · Pool creation fee: {String(configEntry.config.poolCreationFee)} wei</p><button className="text-button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide' : 'Inspect'} Config data</button>{expanded && <pre>{stringify(configEntry.config)}</pre>}</div>}
-        </details>
-        <div className="launch-action">
           <button type="button" className="primary launch-submit" disabled={busy || !configEntry || !account || wrongNetwork} onClick={previewLaunch}>{busy ? 'Preparing launch…' : 'Launch Token ↗'}</button>
-          <p>{!account ? 'Connect your wallet first.' : wrongNetwork ? 'Switch to GIWA Sepolia to continue.' : !configEntry ? 'Load & verify your Registered Config ID above to enable launch.' : 'Ready to simulate. Your wallet will only open after you review and confirm the transaction.'}</p>
+          <p>{!account ? 'Connect your wallet first.' : wrongNetwork ? 'Switch to GIWA Sepolia to continue.' : !configEntry ? 'Checking available launch configuration…' : `Ready · Config #${configId} verified. Review before signing.`}</p>
         </div>
-        <div className="notice">Fee preference: <b>{PREFERRED_OWNER_FEE_PERCENT}% owner fee</b>. The actual fee split is read from the selected immutable Config. If that Config does not support the preference, this app will not silently rewrite it; select a verified supported Config/preset or ask the operator to choose another.</div>
+        <div className="notice">GIWA Sepolia · SDK 0.4.4 · Owner fee preference 1.5%. Launch configuration is checked automatically; no Config ID entry is needed.</div>
         {launchPlan && <div className="preview"><div className="preview-head"><b>Transaction review</b><span className="good">SIMULATION PASSED</span></div><p><b>{launchPlan.tokenName} (${launchPlan.tokenSymbol})</b> · Config #{launchPlan.configId}</p><p>{launchPlan.tokenDescription}</p><div className="review-token-image"><img src={launchPlan.tokenImage} alt="Token image"/></div><p>Factory: {launchContracts.factory}</p><p>Creation fee: {String(launchPlan.nativeFee)} wei · Estimated gas: {String(launchPlan.gas)}</p><p>Snapshot block: {String(launchPlan.blockNumber)}</p><pre>{stringify({to: launchPlan.request.to, value: launchPlan.request.value, data: launchPlan.request.data})}</pre><button className="primary" disabled={busy} onClick={confirmLaunch}>Confirm & open wallet</button><button className="secondary" onClick={() => setLaunchPlan(null)}>Cancel preview</button></div>}
         {launchResult && <div className="preview success"><b>Launch confirmed</b><p>Token: {launchResult.token}</p><p>Bonding curve: {launchResult.curve}</p><p>Transaction: {launchResult.hash}</p><button className="secondary" onClick={() => { setCurve(launchResult.curve); setSelectedMarketToken({ name: launchPlan?.tokenName ?? tokenName, symbol: launchPlan?.tokenSymbol ?? tokenSymbol, token: launchResult.token, curve: launchResult.curve, image: launchPlan?.tokenImage ?? tokenImagePreview }); setAmount(''); setPrepared(null); setTab('Trade'); }}>Open trade screen</button></div>}
       </section>}
