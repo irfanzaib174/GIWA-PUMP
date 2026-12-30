@@ -548,8 +548,7 @@ export default function App() {
           </> : <div className="empty">The live launchpad leaderboard endpoint did not return rankings. We are not showing sample numbers as real volume.</div>}
         </div>
       </section>}
-      {tab === 'Launch token' && <section className="section narrow"><label>01 / TOKEN CREATOR STUDIO</label><h2>Create a token launch</h2><p>Choose an enabled immutable Config. Its registered economics, quote asset, fee recipients and graduation rules remain attached to the launch.</p>
-        <div className="launch-top-action"><button type="button" className="primary launch-submit" disabled={busy} onClick={() => { if (!account) { setNotice('Connect your wallet first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); } else if (wrongNetwork) { setNotice('Switch to GIWA Sepolia first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); } else if (!configEntry) { setNotice('First create/register a Config, then Load & verify it below to enable token launch.'); const setup = document.getElementById('config-setup') as HTMLDetailsElement | null; if (setup) setup.open = true; setup?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { previewLaunch(); } }}>{busy ? 'Preparing…' : 'Launch Token ↗'}</button><span>{configEntry ? 'Config verified · Ready to preview' : 'Visible launch button · Config verification required before transaction preview'}</span></div>
+      {tab === 'Launch token' && <section className="section narrow"><label>01 / TOKEN CREATOR STUDIO</label><h2>Launch a token</h2><p>One transaction creates your token and its bonding curve. When the curve fills, it graduates into a permanent Ammora pool.</p>
         <div className="token-form">
           <div className="token-image-field">
             <label htmlFor="token-logo">Image <small>optional</small></label>
@@ -563,6 +562,10 @@ export default function App() {
             <label>Ticker <small>{tokenSymbol.length}/12</small><input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="Ticker" maxLength={12}/></label>
           </div>
           <label className="description-field">Description <small>optional</small><textarea value={tokenDescription} onChange={e => setTokenDescription(e.target.value)} placeholder="What is it, and why hold it?" maxLength={500}/></label>
+        </div>
+        <div className="launch-action">
+          <button type="button" className="primary launch-submit" disabled={busy} onClick={() => { if (!account) { setNotice('Connect your wallet first.'); openWalletPicker(); } else if (wrongNetwork) { setNotice('Switch to GIWA Sepolia first.'); switchNetwork(); } else if (!configEntry) { setNotice('Complete the one-time Config setup below, then load and verify its ID.'); const setup = document.getElementById('config-setup') as HTMLDetailsElement | null; if (setup) setup.open = true; setup?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { previewLaunch(); } }}>{busy ? 'Preparing…' : 'Launch Token ↗'}</button>
+          <p>{!account ? 'Connect your wallet to continue.' : wrongNetwork ? 'Switch to GIWA Sepolia to continue.' : configEntry ? 'Your verified Config is ready. Review the transaction before signing.' : 'One-time Config setup is required before your first launch.'}</p>
         </div>
         <details className="config-advanced" id="config-setup">
           <summary>One-time setup · Launch Config (required by GIWA)</summary>
@@ -610,7 +613,6 @@ export default function App() {
       </section>}
       {tab === 'How it works' && <section className="section"><label>THE LAUNCH LIFECYCLE</label><h2>From idea to market</h2><div className="steps">{[['01','Select a Config','Choose an enabled immutable Config and inspect its economics, recipients and fee rules.'],['02','Create a token','Preview factory, Config, native creation fee and gas. The Creator signs from their own wallet.'],['03','Trade the bonding curve','Get a snapshot quote, inspect the fee and exact approval, then confirm the SDK-prepared trade.'],['04','Graduate to liquidity','When the curve is ReadyToMigrate, preview and submit the separate migration transaction. Verify the canonical pool.']].map(s => <article key={s[0]}><label>{s[0]}</label><div><h3>{s[1]}</h3><p>{s[2]}</p></div></article>)}</div><div className="notice">Testnet software only. SDK 0.4.4 is pinned exactly. Never share a seed phrase or private key; signing happens in your connected wallet.</div></section>}
     </main>
-    {tab === 'Launch token' && <div className="launch-sticky"><span>{configEntry ? 'Config verified · Ready to preview' : 'Complete Config setup, then launch your token'}</span><button type="button" className="primary" disabled={busy} onClick={() => { if (!account) { setNotice('Connect your wallet first.'); openWalletPicker(); } else if (wrongNetwork) { setNotice('Switch to GIWA Sepolia first.'); switchNetwork(); } else if (!configEntry) { setNotice('Complete Config setup and load your Registered Config ID first.'); document.getElementById('config-setup')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { previewLaunch(); } }}>{busy ? 'Preparing…' : configEntry ? 'Launch Token ↗' : 'Continue Config Setup ↓'}</button></div>}
     <div className="toast">{notice}</div>
     <footer className="bottom">GIWA PUMP <span>GIWA Sepolia · Chain 91342</span><span>Community-built interface · Testnet only</span></footer>
   </div>;
