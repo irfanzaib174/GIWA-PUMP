@@ -552,17 +552,17 @@ export default function App() {
         <div className="launch-top-action"><button type="button" className="primary launch-submit" disabled={busy} onClick={() => { if (!account) { setNotice('Connect your wallet first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); } else if (wrongNetwork) { setNotice('Switch to GIWA Sepolia first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); } else if (!configEntry) { setNotice('First create/register a Config, then Load & verify it below to enable token launch.'); const setup = document.getElementById('config-setup') as HTMLDetailsElement | null; if (setup) setup.open = true; setup?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { previewLaunch(); } }}>{busy ? 'Preparing…' : 'Launch Token ↗'}</button><span>{configEntry ? 'Config verified · Ready to preview' : 'Visible launch button · Config verification required before transaction preview'}</span></div>
         <div className="token-form">
           <div className="token-image-field">
-            <label htmlFor="token-logo">Token image</label>
+            <label htmlFor="token-logo">Image <small>optional</small></label>
             <div className="token-image-row">
               <div className="token-image-preview"><img src={tokenImagePreview} alt="Token logo preview"/></div>
               <div className="token-image-pick"><input id="token-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={e => handleTokenImage(e.target.files?.[0])}/><small>PNG, JPG, WEBP or SVG · max 100 KB</small><span>{tokenImageName}</span></div>
             </div>
           </div>
           <div className="form-grid">
-            <label>Token name<input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="e.g. GIWA Community" maxLength={32}/></label>
-            <label>Token symbol<input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="e.g. GCOMM" maxLength={10}/></label>
+            <label>Name <small>{tokenName.length}/40</small><input value={tokenName} onChange={e => setTokenName(e.target.value)} placeholder="Name" maxLength={40}/></label>
+            <label>Ticker <small>{tokenSymbol.length}/12</small><input value={tokenSymbol} onChange={e => setTokenSymbol(e.target.value.toUpperCase())} placeholder="Ticker" maxLength={12}/></label>
           </div>
-          <label className="description-field">Description<textarea value={tokenDescription} onChange={e => setTokenDescription(e.target.value)} placeholder="What is your token about?" maxLength={500}/></label>
+          <label className="description-field">Description <small>optional</small><textarea value={tokenDescription} onChange={e => setTokenDescription(e.target.value)} placeholder="What is it, and why hold it?" maxLength={500}/></label>
         </div>
         <details className="config-advanced" id="config-setup">
           <summary>One-time setup · Launch Config (required by GIWA)</summary>
