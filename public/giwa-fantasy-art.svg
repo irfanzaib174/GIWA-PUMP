@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#09051d"/><stop offset=".48" stop-color="#32105f"/><stop offset="1" stop-color="#090611"/></linearGradient>
+ <radialGradient id="neb"><stop stop-color="#a04cff" stop-opacity=".7"/><stop offset="1" stop-color="#32105f" stop-opacity="0"/></radialGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff5a6"/><stop offset=".3" stop-color="#f7c34b"/><stop offset=".7" stop-color="#b66b0b"/><stop offset="1" stop-color="#fff0a0"/></linearGradient>
+ <linearGradient id="stone" x2="1" y2="0"><stop stop-color="#170d31"/><stop offset=".5" stop-color="#533078"/><stop offset="1" stop-color="#10091f"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#d5a9ff" stop-opacity=".85"/><stop offset="1" stop-color="#5936a6" stop-opacity=".15"/></linearGradient>
+ <radialGradient id="coin"><stop stop-color="#3a2607"/><stop offset=".72" stop-color="#090807"/><stop offset="1" stop-color="#d08a18"/></radialGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="soft"><feGaussianBlur stdDeviation="24"/></filter>
+ <pattern id="stars" width="127" height="103" patternUnits="userSpaceOnUse"><circle cx="12" cy="19" r="1.5" fill="#fff"/><circle cx="78" cy="61" r="1" fill="#f7d477"/><circle cx="111" cy="8" r="1.2" fill="#d9b4ff"/></pattern>
+</defs>
+<rect width="1600" height="900" fill="url(#sky)"/><rect width="1600" height="650" fill="url(#stars)" opacity=".9"/>
+<circle cx="300" cy="205" r="210" fill="#8c54d7" opacity=".22" filter="url(#soft)"/><circle cx="300" cy="205" r="175" fill="#b99bff" opacity=".13"/>
+<path d="M0 510 Q200 350 400 500 T800 470 T1200 450 T1600 500V900H0Z" fill="#170d31"/>
+<path d="M0 590 Q250 430 490 590 T970 570 T1600 560V900H0Z" fill="#261344"/>
+<!-- floating citadels -->
+<g fill="url(#stone)" stroke="#c18a39" stroke-width="3" filter="url(#glow)">
+ <path d="M90 210L155 135 220 210 205 285 105 285Z"/><path d="M140 136V70L155 40 170 70V136Z"/><path d="M112 180V115L130 92 148 115V180Z"/>
+ <path d="M1260 190L1335 100 1410 190 1390 270 1280 270Z"/><path d="M1315 100V45L1335 12 1355 45V100Z"/>
+ <path d="M660 185L730 95 800 185 780 255 680 255Z"/><path d="M710 95V30L730 0 750 30V95Z"/>
+</g>
+<g stroke="#f2c45a" stroke-width="4" fill="none" opacity=".8" filter="url(#glow)"><path d="M155 285V330M1335 270V340M730 255V320"/><path d="M70 230L155 135 240 230M1240 215L1335 100 1430 215"/></g>
+<!-- city skyline -->
+<g fill="url(#stone)" stroke="#9d6ac2" stroke-width="2">
+ <path d="M0 640V350L65 270 130 350V640Z"/><path d="M30 350V250L65 190 100 250V350Z"/>
+ <path d="M160 640V400L220 320 280 400V640Z"/><path d="M190 400V290L220 240 250 290V400Z"/>
+ <path d="M380 640V300L460 180 540 300V640Z"/><path d="M425 300V150L460 85 495 150V300Z"/>
+ <path d="M520 640V360L585 265 650 360V640Z"/><path d="M555 360V230L585 175 615 230V360Z"/>
+ <path d="M990 640V350L1060 245 1130 350V640Z"/><path d="M1025 350V210L1060 150 1095 210V350Z"/>
+ <path d="M1180 640V390L1245 300 1310 390V640Z"/><path d="M1215 390V270L1245 215 1275 270V390Z"/>
+ <path d="M1390 640V340L1465 245 1540 340V640Z"/><path d="M1430 340V220L1465 160 1500 220V340Z"/>
+</g>
+<!-- central grand castle -->
+<g fill="url(#stone)" stroke="#e3ae4b" stroke-width="3">
+ <path d="M575 655V360L635 280 695 360V655Z"/><path d="M900 655V360L965 280 1030 360V655Z"/>
+ <path d="M650 655V250L800 90 950 250V655Z"/><path d="M710 250V145L800 25 890 145V250Z"/>
+ <path d="M760 655V205L800 125 840 205V655Z"/>
+</g>
+<g fill="#f6c75a" filter="url(#glow)"><path d="M790 130L800 28 810 130Z"/><path d="M630 300L635 280 640 300Z"/><path d="M960 300L965 280 970 300Z"/></g>
+<g fill="#ffd76a" opacity=".85"><path d="M680 340h18v60h-18zM735 285h18v75h-18zM850 285h18v75h-18zM905 340h18v60h-18zM790 230h20v70h-20z"/></g>
+<!-- waterfalls -->
+<g fill="url(#water)" opacity=".8"><path d="M0 575Q70 555 140 575L120 780 55 840 35 780Z"/><path d="M300 590Q380 560 460 590L435 800 380 850 350 800Z"/><path d="M1130 580Q1210 550 1290 580L1265 800 1205 850 1175 800Z"/><path d="M1450 570Q1520 550 1600 575V820L1540 850 1500 800Z"/></g>
+<g stroke="#f2d7ff" stroke-width="4" opacity=".55"><path d="M65 600V810M92 590V795M390 610V810M420 600V790M1200 600V810M1230 590V800M1520 600V810"/></g>
+<!-- foreground terraces -->
+<path d="M0 740Q400 660 800 735T1600 730V900H0Z" fill="#0a0710" stroke="#d99d37" stroke-width="4"/>
+<path d="M0 805Q400 730 800 800T1600 800" fill="none" stroke="#f2b842" stroke-width="5" filter="url(#glow)"/>
+<path d="M0 870Q400 790 800 865T1600 865" fill="none" stroke="#8d5a23" stroke-width="5"/>
+<!-- coin dais -->
+<ellipse cx="800" cy="720" rx="310" ry="65" fill="#f4ae2c" opacity=".16" filter="url(#soft)"/>
+<path d="M510 705Q800 650 1090 705L1050 765Q800 820 550 765Z" fill="#160d0a" stroke="url(#gold)" stroke-width="8"/>
+<ellipse cx="800" cy="704" rx="295" ry="52" fill="#211507" stroke="#e5aa37" stroke-width="8"/>
+<ellipse cx="800" cy="693" rx="235" ry="34" fill="none" stroke="#ffdc68" stroke-width="5" filter="url(#glow)"/>
+<!-- empty coin medallion for live logo overlay -->
+<circle cx="800" cy="450" r="170" fill="#f7b93b" opacity=".22" filter="url(#soft)"/>
+<circle cx="800" cy="430" r="145" fill="url(#coin)" stroke="#f5c34e" stroke-width="13" filter="url(#glow)"/>
+<circle cx="800" cy="430" r="127" fill="none" stroke="#9c671c" stroke-width="5"/>
+<circle cx="800" cy="430" r="115" fill="none" stroke="#f6d77c" stroke-width="2" stroke-dasharray="4 10"/>
+<ellipse cx="800" cy="430" rx="250" ry="58" fill="none" stroke="#ffc64a" stroke-width="8" filter="url(#glow)" transform="rotate(-8 800 430)"/>
+<g fill="#fff0a0" filter="url(#glow)"><path d="M800 252l9 24 24 9-24 9-9 24-9-24-24-9 24-9Z"/><path d="M1120 420l6 16 16 6-16 6-6 16-6-16-16-6 16-6Z"/><path d="M475 420l6 16 16 6-16 6-6 16-6-16-16-6 16-6Z"/></g>
+<g fill="#d9a0ff" opacity=".75"><circle cx="115" cy="150" r="3"/><circle cx="1480" cy="125" r="3"/><circle cx="1060" cy="80" r="3"/><circle cx="560" cy="100" r="3"/></g>
+</svg>
