@@ -106,7 +106,7 @@ export default function App() {
   const [walletChoices, setWalletChoices] = useState<WalletChoice[]>([]);
   const [showWalletPicker, setShowWalletPicker] = useState(false);
   const [chainId, setChainId] = useState<number | null>(null);
-  const [tab, setTab] = useState('Explore');
+  const [tab, setTab] = useState('Launch token');
   const [launches, setLaunches] = useState<any[]>([]);
   const [launchpads, setLaunchpads] = useState<any[]>([]);
   const [launchpadsLoading, setLaunchpadsLoading] = useState(true);
