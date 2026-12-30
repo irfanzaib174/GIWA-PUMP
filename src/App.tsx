@@ -535,7 +535,7 @@ export default function App() {
         setConfigId('');
         return;
       }
-      if (!/^\\d+$/.test(DEFAULT_LAUNCH_CONFIG_ID) || BigInt(DEFAULT_LAUNCH_CONFIG_ID) <= 0n) {
+      if (!Number.isSafeInteger(Number(DEFAULT_LAUNCH_CONFIG_ID)) || Number(DEFAULT_LAUNCH_CONFIG_ID) <= 0) {
         setConfigEntry(null);
         setConfigId('');
         setNotice('Launchpad operator setup is incomplete: no qualified launch Config has been configured.');
