@@ -309,7 +309,7 @@ export default function App() {
 
   async function inspectTemplate() {
     if (!account || chainId !== 91342) throw new Error('Connect your wallet and switch to GIWA Sepolia first.');
-    if (!/^\\d+$/.test(templateId) || BigInt(templateId) <= 0n) throw new Error('Enter a positive Template Config ID.');
+    if (!/^\d+$/.test(templateId) || BigInt(templateId) <= 0n) throw new Error('Enter a positive Template Config ID.');
     setBusy(true); setTemplateEntry(null); setConfigPlan(null);
     try {
       const block = await publicClient.getBlock({ blockTag: 'latest' });
@@ -329,7 +329,7 @@ export default function App() {
       if (!account || !walletClient) throw new Error('Connect the Config owner wallet.');
       if (chainId !== 91342) throw new Error('Switch to GIWA Sepolia.');
       if (!templateEntry) throw new Error('Inspect an enabled template Config first.');
-      if (!/^\\d+(\\.\\d+)?$/.test(saleSupply) || !/^\\d+(\\.\\d+)?$/.test(quoteThreshold)) throw new Error('Enter positive sale supply and quote threshold amounts.');
+      if (!/^\d+(\.\d+)?$/.test(saleSupply) || !/^\d+(\.\d+)?$/.test(quoteThreshold)) throw new Error('Enter positive sale supply and quote threshold amounts.');
       const block = await publicClient.getBlock({ blockTag: 'latest' });
       await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
       const latestTemplate = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, BigInt(templateId), block.number);
