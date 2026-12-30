@@ -312,6 +312,7 @@ export default function App() {
   async function inspectTemplate() {
     if (!account || chainId !== 91342) throw new Error('Connect your wallet and switch to GIWA Sepolia first.');
     if (!/^\d+$/.test(templateId) || BigInt(templateId) <= 0n) throw new Error('Enter a positive Template Config ID.');
+    if (BigInt(templateId) === 6n || BigInt(templateId) === 10n) throw new Error('Config #6 and #10 are excluded from new launch setup. Choose another template and independently review its economics.');
     setBusy(true); setTemplateEntry(null); setConfigPlan(null);
     try {
       const block = await publicClient.getBlock({ blockTag: 'latest' });
