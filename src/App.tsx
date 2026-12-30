@@ -565,10 +565,10 @@ export default function App() {
         </div>
         <div className="launch-action">
           <button type="button" className="primary launch-submit" disabled={busy} onClick={() => { if (!account) { setNotice('Connect your wallet first.'); openWalletPicker(); } else if (wrongNetwork) { setNotice('Switch to GIWA Sepolia first.'); switchNetwork(); } else if (!configEntry) { setNotice('Complete the one-time Config setup below, then load and verify its ID.'); const setup = document.getElementById('config-setup') as HTMLDetailsElement | null; if (setup) setup.open = true; setup?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { previewLaunch(); } }}>{busy ? 'Preparing…' : 'Launch Token ↗'}</button>
-          <p>{!account ? 'Connect your wallet to continue.' : wrongNetwork ? 'Switch to GIWA Sepolia to continue.' : configEntry ? 'Your verified Config is ready. Review the transaction before signing.' : 'One-time Config setup is required before your first launch.'}</p>
+          <p>{!account ? 'Connect your wallet to continue.' : wrongNetwork ? 'Switch to GIWA Sepolia to continue.' : configEntry ? 'Your verified Config is ready. Review the transaction before signing.' : ''}</p>
         </div>
         <details className="config-advanced" id="config-setup">
-          <summary>One-time setup · Launch Config (required by GIWA)</summary>
+          
           <div className="preview config-builder">
             <div className="preview-head"><b>Create or select your Config</b><span className="good">GIWA SEPOLIA</span></div>
             <p>This is a one-time on-chain launch policy setup. You do not need to fill it for every token. After registering a Config once, reuse its ID for future launches.</p>
