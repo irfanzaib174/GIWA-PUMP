@@ -246,3 +246,71 @@ main.launch-page .config-advanced{display:none}
 @media(max-width:1100px){main.launch-page{grid-template-columns:minmax(0,1fr) minmax(400px,.95fr);gap:24px;padding-inline:24px}main.launch-page>.hero .art{opacity:.5;right:-15px}}
 @media(max-width:850px){main.launch-page{display:flex;flex-direction:column;align-items:stretch;padding:26px 16px 50px}main.launch-page>.hero{min-height:360px;padding:26px 12px}main.launch-page>.hero .art{right:5px;bottom:0;width:190px;height:230px;opacity:.75}main.launch-page>.hero .art .coin{width:150px;height:150px;font-size:70px}main.launch-page>.section.narrow{padding:27px 20px 30px}}
 @media(max-width:520px){main.launch-page>.hero{min-height:340px}main.launch-page>.hero h1{font-size:46px}main.launch-page>.hero p{font-size:14px;max-width:100%;padding-right:55px}main.launch-page>.hero .art{right:0;bottom:-5px;width:115px;height:150px;opacity:.4}main.launch-page>.hero .art .coin{width:105px;height:105px;font-size:52px}main.launch-page>.section.narrow{padding:24px 16px;border-radius:20px}main.launch-page .token-form .form-grid{grid-template-columns:minmax(0,1fr) 112px}}
+
+/* FINAL GIWA PUMP — polished cinematic black & royal-gold interface */
+:root{color-scheme:dark}
+body{background:#030303;color:#f7eedb;font-family:Manrope,Arial,sans-serif}
+.shell{max-width:none;width:100%;padding:0 clamp(18px,3.2vw,54px)}
+.shell>header{position:sticky;top:0;z-index:20;height:78px;padding:0 clamp(18px,3.2vw,54px);margin:0 calc(clamp(18px,3.2vw,54px)*-1);border-bottom:1px solid #b7832d8c;background:linear-gradient(180deg,#070707f7,#050505f2);box-shadow:0 8px 30px #0009}
+.brand{color:#f6ca5d;gap:12px;text-decoration:none;font-size:19px;letter-spacing:.02em}
+.brand>b{width:44px;height:44px;border:1px solid #f1c14b;border-radius:50%;background:radial-gradient(circle at 35% 25%,#62400e,#080808 70%);color:#f7c74d;font-size:30px;box-shadow:0 0 16px #e7a92f55}
+.brand span span{color:#fff0b8}
+.brand small{color:#bba16b;font-size:8px}
+nav{gap:5px;align-items:center}
+nav button{color:#d0c6b1;padding:11px 13px;font-size:12px;font-weight:700;border-radius:10px;transition:.2s}
+nav button:hover{color:#ffe4a0;background:#d39a281c}
+nav .selected{color:#160f03;background:linear-gradient(110deg,#ffe69a,#e9aa24);box-shadow:0 0 18px #d89a2d55}
+.wallet,.switch{border:1px solid #dba83b;background:#0b0b09;color:#f7d778;border-radius:999px;padding:12px 17px;font-size:11px;box-shadow:0 0 13px #d89a2d22}
+.wallet:hover,.switch:hover{background:#2a1d08;border-color:#ffe08a}
+main.launch-page{grid-template-columns:minmax(0,1.03fr) minmax(440px,.97fr);grid-template-areas:"hero creator";gap:clamp(28px,4vw,72px);align-items:center;max-width:1580px;min-height:calc(100vh - 78px);padding:44px clamp(12px,2vw,34px) 58px}
+main.launch-page>.stats{display:none}
+main.launch-page>.hero{min-height:610px;padding:36px 0;overflow:visible}
+main.launch-page>.hero>div:first-child{max-width:610px}
+main.launch-page>.hero>div:first-child>label{display:inline-flex;align-items:center;padding:9px 13px;border:1px solid #d8a33d70;border-radius:999px;background:#1b1408;color:#f4ca62;font-size:10px}
+main.launch-page>.hero h1{font-size:clamp(54px,6vw,88px);line-height:.99;letter-spacing:-.065em;margin:25px 0 18px;color:#f4c75b;text-shadow:0 2px 0 #6c450f,0 0 28px #e5a42d70}
+main.launch-page>.hero h1 em{color:#fff0bd}
+main.launch-page>.hero p{max-width:520px;color:#e5dac4;font-size:16px;line-height:1.85}
+main.launch-page>.hero .primary{padding:15px 24px;border-radius:999px;background:linear-gradient(110deg,#ffea9e,#eeb52d 55%,#bd7912);color:#170f03;font-size:13px;box-shadow:0 0 24px #e8a82d60}
+main.launch-page>.hero .chain{color:#bca77b;margin-top:26px;font-size:10px}
+main.launch-page>.hero .chain b{color:#ffe2a0}
+main.launch-page>.hero .art{position:absolute;right:-3%;bottom:12px;width:48%;height:420px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 72%,#d88d2f45,transparent 62%)}
+main.launch-page>.hero .art .coin{width:clamp(185px,19vw,285px);height:clamp(185px,19vw,285px);border:7px double #f5c44e;border-radius:50%;background:radial-gradient(circle at 35% 25%,#49300c,#080807 70%);box-shadow:0 0 0 11px #201505,0 0 35px #e4a52f,0 0 95px #d58b2870,inset 0 0 24px #f6cb5c55;transform:none;padding:24px}
+main.launch-page>.hero .art .coin img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 10px #eeb53f)}
+main.launch-page>.hero .art .coin small{display:none}
+main.launch-page>.hero .art aside{display:none}
+main.launch-page>.section.narrow{width:100%;max-width:690px;margin:0;padding:clamp(25px,3vw,42px);border-radius:30px;border:1.5px solid #f0bd4c;background:radial-gradient(ellipse at 50% 0%,#52350d35,transparent 40%),linear-gradient(155deg,#0b0b09f8,#030404fa);box-shadow:0 0 0 1px #80591c,0 0 32px #e7ac3d70,0 0 95px #b8791c30,inset 0 0 45px #c98b2418}
+main.launch-page>.section.narrow>label:first-child{display:none}
+main.launch-page>.section.narrow>h2{font-size:clamp(40px,4.1vw,59px);line-height:1.05;text-align:center;color:#ffe19a;text-shadow:0 0 22px #e8a92d65;margin:0 0 10px}
+main.launch-page>.section.narrow>p{max-width:570px;margin:0 auto;color:#e3d8c3;text-align:center;font-size:13px;line-height:1.7}
+main.launch-page>.section.narrow>p::after{content:"";display:block;height:2px;margin:22px 0;background:linear-gradient(90deg,transparent,#dca52e 22%,#fff0a4 50%,#dca52e 78%,transparent);box-shadow:0 0 12px #d79a2c}
+main.launch-page .token-image-field>label,main.launch-page .token-form .form-grid label,main.launch-page .token-form .description-field{color:#fff1d5;font-size:14px;font-weight:800}
+main.launch-page .token-image-field small,main.launch-page .token-form label small{color:#bba77c;font-weight:500}
+main.launch-page .token-image-row{display:flex;align-items:center;gap:18px;min-height:105px;padding:14px 18px;border:1.5px dashed #dca92e;background:linear-gradient(110deg,#241a09,#0b0c0b);border-radius:16px;box-shadow:inset 0 0 22px #d89b2114}
+main.launch-page .token-image-preview{width:76px;height:76px;min-width:76px;border:2px solid #e9b943;border-radius:50%;background:#0b0b09;box-shadow:0 0 18px #dba12d8c;overflow:hidden}
+main.launch-page .token-image-preview img{width:100%;height:100%;object-fit:contain;padding:4px}
+main.launch-page .token-image-pick{min-width:0}
+main.launch-page .token-image-pick input{max-width:100%;font-size:12px;color:#f1dfb9}
+main.launch-page .token-image-pick small,main.launch-page .token-image-pick span{display:block;color:#b9ad95;font-size:11px;margin-top:5px}
+main.launch-page .token-form .form-grid{grid-template-columns:minmax(0,1fr) minmax(120px,.72fr);gap:15px;margin:22px 0}
+main.launch-page .token-form input:not([type=file]),main.launch-page .token-form textarea{margin-top:8px;border:1.5px solid #bd8426;background:#080909;border-radius:13px;color:#fff1d5;padding:15px 16px;font:14px Manrope,sans-serif;box-shadow:inset 0 0 14px #d69b1b0a}
+main.launch-page .token-form input:not([type=file]){height:58px}
+main.launch-page .token-form textarea{min-height:105px;resize:vertical}
+main.launch-page .token-form input:focus,main.launch-page .token-form textarea:focus{outline:none;border-color:#ffe08a;box-shadow:0 0 0 3px #f0b82c24,0 0 20px #d89d2840}
+main.launch-page .launch-action{margin-top:24px}
+main.launch-page .launch-action .launch-submit{width:100%;min-height:65px;border:1px solid #fff0a6;border-radius:16px;background:linear-gradient(100deg,#ffe79a,#f1b719 52%,#c98209);color:#171004;font-size:19px;font-weight:900;box-shadow:0 0 23px #f0b42d80,inset 0 2px 0 #fff5c2}
+main.launch-page .launch-action .launch-submit:hover{filter:brightness(1.08);transform:translateY(-2px);box-shadow:0 0 34px #f0b42db8}
+main.launch-page .launch-action .launch-submit:disabled{opacity:.6;cursor:wait}
+main.launch-page .launch-action p{color:#c5b48e;text-align:center;font-size:11px}
+main.launch-page .config-advanced{display:none}
+main.launch-page .config-advanced[open]{display:block;margin-top:24px;padding:20px;border:1px solid #dba83b66;border-radius:16px;background:#100d07}
+main.launch-page .config-advanced[open] .preview{margin-top:15px}
+main.launch-page .config-advanced[open] input{color:#f9ebcb}
+.notice{border-color:#b88936;background:#2a1c0c;color:#f4dba6}
+.primary{background:linear-gradient(110deg,#ffe79a,#e9ad29 55%,#b97712);color:#1a1103;box-shadow:0 5px 20px #d89a2d38}
+.secondary{border:1px solid #b98a38;background:#17130c;color:#efd18c}
+.grid article{background:linear-gradient(145deg,#19150d,#090a0a);border:1px solid #b98a3855;box-shadow:0 12px 35px #0006}
+.tokenicon{background:radial-gradient(circle at 35% 25%,#ffe69a,#a76c14 70%);color:#171004}
+.grid article>label{color:#e6b94d}
+@media(max-width:1100px){main.launch-page{grid-template-columns:minmax(0,1fr) minmax(400px,.95fr);gap:24px;padding-inline:18px}main.launch-page>.hero .art{opacity:.72;right:-8%;width:45%}}
+@media(max-width:850px){.shell>header{height:auto;min-height:74px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}.shell>header nav{order:3;width:100%;justify-content:center;overflow-x:auto}.wallets{margin-left:auto}main.launch-page{display:flex;flex-direction:column;align-items:stretch;min-height:auto;padding:24px 8px 50px}main.launch-page>.hero{min-height:390px;padding:24px 8px}main.launch-page>.hero .art{right:0;bottom:-5px;width:34%;height:230px;opacity:.65}main.launch-page>.hero .art .coin{width:150px;height:150px;padding:15px}main.launch-page>.section.narrow{max-width:720px;margin:0 auto}}
+@media(max-width:560px){.shell{padding:0 12px}.shell>header{margin:0 -12px;padding-left:12px;padding-right:12px}.brand{font-size:15px}.brand small{font-size:7px}.wallet,.switch{padding:9px 11px;font-size:9px}nav button{padding:9px 10px;font-size:11px}main.launch-page>.hero{min-height:350px}main.launch-page>.hero h1{font-size:46px}main.launch-page>.hero p{font-size:13px;max-width:100%;padding-right:70px}main.launch-page>.hero .art{right:-8px;bottom:0;width:125px;height:145px;opacity:.42}main.launch-page>.hero .art .coin{width:108px;height:108px;padding:10px}main.launch-page>.section.narrow{padding:23px 16px;border-radius:21px}main.launch-page>.section.narrow>h2{font-size:38px}main.launch-page .token-image-row{gap:10px;padding:12px}main.launch-page .token-image-preview{width:60px;height:60px;min-width:60px}main.launch-page .token-form .form-grid{grid-template-columns:minmax(0,1fr) 112px;gap:10px}main.launch-page .launch-action .launch-submit{min-height:59px;font-size:17px}}
