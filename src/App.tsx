@@ -40,6 +40,8 @@ const chain = defineChain({
 });
 const DATA_API = 'https://ammora-giwa-sepolia-data.fly.dev';
 const PREFERRED_OWNER_FEE_PERCENT = 1.5;
+// Set only to an operator-owned Config that has passed the current graduation-reserve checks.
+const DEFAULT_LAUNCH_CONFIG_ID = '';
 const core = {
   configRegistry: launchContracts.configRegistry,
   launchFactory: launchContracts.factory,
@@ -527,45 +529,42 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    async function findLaunchConfig() {
+    async function loadDefaultLaunchConfig() {
       if (!account || chainId !== 91342) {
         setConfigEntry(null);
         setConfigId('');
         return;
       }
+      if (!/^\\d+$/.test(DEFAULT_LAUNCH_CONFIG_ID) || BigInt(DEFAULT_LAUNCH_CONFIG_ID) <= 0n) {
+        setConfigEntry(null);
+        setConfigId('');
+        setNotice('Launchpad operator setup is incomplete: no qualified launch Config has been configured.');
+        return;
+      }
       setBusy(true);
-      setNotice('Checking enabled GIWA Sepolia launch configurations…');
+      setNotice('Verifying the launchpad Config…');
       try {
         const block = await publicClient.getBlock({ blockTag: 'latest' });
         await verifyAmmoraV4CoreAtBlock(publicClient as any, core, block.number);
-        const nextId = await getAmmoraV4NextConfigId(publicClient as any, launchContracts.configRegistry, block.number);
-        let found: any = null;
-        let foundId = '';
-        for (let id = nextId - 1n; id > 0n; id--) {
-          const entry = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, id, block.number);
-          if (entry.enabled) { found = entry; foundId = id.toString(); break; }
-        }
+        const id = BigInt(DEFAULT_LAUNCH_CONFIG_ID);
+        const entry = await getAmmoraV4ConfigAtBlock(publicClient as any, launchContracts.configRegistry, id, block.number);
+        if (!entry.enabled) throw new Error(`Configured launch Config #${id} is disabled.`);
         if (cancelled) return;
-        if (!found) {
-          setConfigEntry(null);
-          setConfigId('');
-          setNotice('No enabled launch Config was found on GIWA Sepolia. An operator must register one before launches can work.');
-          return;
-        }
-        setConfigId(foundId);
-        setConfigEntry({ ...found, snapshotBlock: block.number });
-        setTokenDecimals(String(found.config.tokenDecimals));
-        setNotice(`Launch Config #${foundId} verified automatically. You can create a token.`);
+        setConfigId(id.toString());
+        setConfigEntry({ ...entry, snapshotBlock: block.number });
+        setTokenDecimals(String(entry.config.tokenDecimals));
+        setNotice(`Launch Config #${id} verified. You can create a token.`);
       } catch (e) {
         if (!cancelled) {
           setConfigEntry(null);
-          setNotice(`Could not verify a launch Config: ${showError(e)}`);
+          setConfigId('');
+          setNotice(`Launch Config verification failed: ${showError(e)}`);
         }
       } finally {
         if (!cancelled) setBusy(false);
       }
     }
-    findLaunchConfig();
+    loadDefaultLaunchConfig();
     return () => { cancelled = true; };
   }, [account, chainId, publicClient]);
 
